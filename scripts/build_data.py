@@ -49,7 +49,7 @@ def text(s, limit=None):
     return s
 
 
-CODE = re.compile(r"[A-Z0-9]{2,8}")
+CODE = re.compile(r"(?=[A-Z0-9-]*[0-9])[A-Z0-9-]{2,10}|[A-Z]{2,5}")
 DROP = re.compile(r"(happy rooster )?key west", re.I)
 
 
@@ -58,11 +58,9 @@ def clean_name(name):
     name = html.unescape(name)
     segs = [s.strip() for s in re.split(r"\s*[–—-]\s+|\s+[–—-]\s*", name) if s.strip()]
     keep = [s for s in segs if not CODE.fullmatch(s)] or segs
-    if len(keep) >= 2 and DROP.fullmatch(keep[-1]):
-        keep = keep[:-1]
     out = []
     for s in keep:
-        if s.isupper() and len(s) > 5:
+        if s.isupper() and " " in s:
             s = s.title()
         out.append(s)
     n = " – ".join(out)

@@ -219,7 +219,7 @@ P.product = async () => {
       <button class="btn" id="add" ${p.stock ? "" : "disabled"}>${p.stock ? "Add to cart" : "Sold out"}</button></div>
     <div class="pay">Secure checkout: <span>Visa</span><span>Mastercard</span><span>Amex</span><span>Discover</span><span>Apple Pay</span><span>Google Pay</span></div>
     <details open><summary>Details</summary><div>${p.desc ? `<p>${esc(p.desc)}</p>` : ""}<p><span class="owner">[OWNER: add fabric, fit, weight and care instructions]</span></p></div></details>
-    <details><summary>Shipping</summary><div><p>Free 2-day shipping on orders of $125+ with code HRFREESHIPPING. Other orders ship <span class="owner">[OWNER: carrier, cost and handling time]</span>. <a href="shipping.html">Shipping policy</a></p></div></details>
+    <details><summary>Shipping</summary><div><p>Free 2-day shipping on orders of $125+ with code HRFREESHIPPING. For other orders we compare USPS, UPS and other carriers for your address and use the cheapest rate, shown before you pay. <a href="shipping.html">Shipping policy</a></p></div></details>
     <details><summary>Returns &amp; exchanges</summary><div><p><span class="owner">[OWNER: return window and conditions]</span>. <a href="returns.html">Returns policy</a></p></div></details>
   </div>`;
   // gallery thumbs
@@ -275,7 +275,7 @@ P.cart = async () => {
       <div class="ship-bar">${left > 0 ? `You're <b>${money(left)}</b> away from <b>free 2-day shipping</b>.` : `🎉 You qualify for <b>free 2-day shipping</b> — use code <b>HRFREESHIPPING</b> at checkout.`}
         <div class="bar"><i style="width:${Math.min(100, sub / FREE_SHIP * 100)}%"></i></div></div>
       <div class="sum"><span>Subtotal</span><span>${money(sub)}</span></div>
-      <p class="note">Shipping and tax are shown before you pay. Guest checkout — no account needed.</p>
+      <p class="note">Shipping (cheapest of USPS, UPS and others for your address) and tax are shown before you pay. Guest checkout — no account needed.</p>
       <button class="btn block" disabled>Checkout (disabled in preview)</button>
       <p class="note" style="margin-top:12px">This is a design preview. To buy, visit <a href="https://happyroosterkeywest.com/shop/">happyroosterkeywest.com</a>.</p>`;
   }

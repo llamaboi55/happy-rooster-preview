@@ -299,19 +299,25 @@ function rooster() {
     }
     requestAnimationFrame(tick);
   }
-  function settle() { Q = []; cur = null; v = 0; mood = "stand"; tw(.3, { ...NEUTRAL }, "io"); wait(.4, 1); }
+  function settle(happy) {
+    Q = []; cur = null; v = 0; last = 0; tw(.25, { ...NEUTRAL }, "io");
+    if (happy) { wait(.1, .25); ruffle(); mood = "ruffle"; } // shakes it off and carries on
+    else { mood = "stand"; wait(.3, .7); }
+  }
 
   place(); addEventListener("resize", place); addEventListener("load", place);
   document.fonts && document.fonts.ready.then(place);
   if (!still) requestAnimationFrame(tick);
-  // stop when a mouse hovers so he's easy to catch
-  pet.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") hold = true; });
-  pet.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { hold = false; last = 0; settle(); } });
+  // stop when a mouse hovers so he's easy to catch. Tracked by pointer events, not :hover,
+  // because phones keep :hover stuck on after a tap and he'd freeze for good.
+  let mouseOver = false, petting = false;
+  pet.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { mouseOver = true; hold = true; } });
+  pet.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { mouseOver = false; if (!petting) { hold = false; settle(); } } });
   const SAYS = ["Bawk! ♥", "Cluck cluck!", "More pets!", "Cock-a-doodle-doo!"];
   let t, n = 0;
   pet.addEventListener("click", () => {
     const pr = pet.getBoundingClientRect(), base = tr.getBoundingClientRect(), cx = pr.left - base.left + pr.width / 2;
-    hold = true; Object.assign(pose, NEUTRAL); breath = 0; draw();
+    hold = true; petting = true; Object.assign(pose, NEUTRAL); breath = 0; draw();
     tr.classList.remove("petted"); void tr.offsetWidth; tr.classList.add("petted");
     for (let i = 0; i < 3; i++) {
       const h = document.createElement("span"); h.className = "heart"; h.textContent = "♥";
@@ -320,7 +326,7 @@ function rooster() {
     }
     const bb = document.createElement("span"); bb.className = "bawk"; bb.textContent = SAYS[n++ % SAYS.length]; bb.style.left = cx + "px";
     tr.append(bb); setTimeout(() => bb.remove(), 1500);
-    clearTimeout(t); t = setTimeout(() => { tr.classList.remove("petted"); hold = pet.matches(":hover"); last = 0; settle(); }, 1600);
+    clearTimeout(t); t = setTimeout(() => { tr.classList.remove("petted"); petting = false; hold = mouseOver; settle(true); }, 1600);
   });
 }
 

@@ -114,34 +114,64 @@ function ld(obj) { const sc = document.createElement("script"); sc.type = "appli
 /* ---------- walking rooster ---------- */
 function rooster() {
   const tr = $(".rooster-track"); if (!tr) return;
-  const hdr = $(".hdr");
+  const hdr = $(".hdr"), rw = $(".rw", tr), rs = $(".rs", tr), pet = $(".pet", tr);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  let max = 0, x = 0, dir = 1, mode = "idle", until = 0, last = 0, hold = false, placed = false;
   function place() {
-    const h = hdr.getBoundingClientRect();
-    const logo = $(".hdr .logo").getBoundingClientRect();
-    const nav = $(".hdr nav"); const nr = nav && nav.offsetParent ? nav.getBoundingClientRect() : null;
+    const h = hdr.getBoundingClientRect(), logo = $(".hdr .logo").getBoundingClientRect();
+    const nav = $(".hdr nav"), nr = nav && nav.offsetParent ? nav.getBoundingClientRect() : null;
     const icons = $(".hdr .icons").getBoundingClientRect();
-    const left = Math.max(logo.right, nr ? nr.right : 0) + 8 - h.left;
-    const right = icons.left - 8 - h.left;
-    const w = right - left;
-    tr.hidden = w < 70;
-    tr.style.left = left + "px"; tr.style.width = Math.max(0, w) + "px";
+    const left = Math.max(logo.right, nr ? nr.right : 0) + 8 - h.left, w = icons.left - 8 - h.left - left;
+    tr.hidden = w < 70; tr.style.left = left + "px"; tr.style.width = Math.max(0, w) + "px";
+    max = Math.max(0, w - 44);
+    if (!placed) { x = still ? max / 2 : rnd(0, max); placed = true; }
+    x = Math.min(x, max); draw();
+  }
+  function draw() { rw.style.transform = `translateX(${x.toFixed(1)}px)`; rs.style.transform = `scaleX(${dir})`; }
+  function setMode(m, now) {
+    mode = m; tr.classList.toggle("walking", m === "walk"); tr.classList.remove("pecking", "looking");
+    if (m === "walk") until = now + rnd(1800, 4500);
+    else if (m === "peck") { until = now + 1200; tr.classList.add("pecking"); }
+    else if (m === "look") { until = now + 1300; tr.classList.add("looking"); }
+    else until = now + rnd(500, 1400);
+  }
+  const SPEED = 23; // px per second, matched to the stride so the feet don't slide
+  function tick(now) {
+    const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    if (!hold && !tr.hidden) {
+      if (mode === "walk") {
+        x += dir * SPEED * dt;
+        if (x <= 0 || x >= max) { x = Math.max(0, Math.min(max, x)); dir = -dir; setMode("look", now); }
+        else if (now > until) setMode(Math.random() < 0.6 ? "peck" : "idle", now);
+      } else if (now > until) {
+        if (mode === "idle" && Math.random() < 0.3) dir = -dir; // sometimes turn around for no reason
+        setMode("walk", now);
+      }
+      draw();
+    }
+    requestAnimationFrame(tick);
   }
   place(); addEventListener("resize", place); addEventListener("load", place);
   document.fonts && document.fonts.ready.then(place);
+  if (!still) { setMode("walk", performance.now()); requestAnimationFrame(tick); }
+  // stop when a mouse hovers so he's easy to catch
+  pet.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { hold = true; tr.classList.remove("walking"); } });
+  pet.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { hold = false; last = 0; setMode("idle", performance.now()); } });
   const SAYS = ["Bawk! ♥", "Cluck cluck!", "More pets!", "Cock-a-doodle-doo!"];
   let t, n = 0;
-  $(".pet", tr).addEventListener("click", () => {
-    const pr = $(".pet", tr).getBoundingClientRect(), base = tr.getBoundingClientRect();
-    const x = pr.left - base.left + pr.width / 2;
+  pet.addEventListener("click", () => {
+    const pr = pet.getBoundingClientRect(), base = tr.getBoundingClientRect(), cx = pr.left - base.left + pr.width / 2;
+    hold = true; tr.classList.remove("walking", "pecking", "looking");
     tr.classList.remove("petted"); void tr.offsetWidth; tr.classList.add("petted");
     for (let i = 0; i < 3; i++) {
-      const hEl = document.createElement("span"); hEl.className = "heart"; hEl.textContent = "♥";
-      hEl.style.left = (x - 7 + (i - 1) * 10) + "px"; hEl.style.setProperty("--dx", ((i - 1) * 8) + "px"); hEl.style.animationDelay = i * 0.12 + "s";
-      tr.append(hEl); setTimeout(() => hEl.remove(), 1500);
+      const h = document.createElement("span"); h.className = "heart"; h.textContent = "♥";
+      h.style.left = (cx - 7 + (i - 1) * 10) + "px"; h.style.setProperty("--dx", ((i - 1) * 8) + "px"); h.style.animationDelay = i * 0.12 + "s";
+      tr.append(h); setTimeout(() => h.remove(), 1500);
     }
-    const b = document.createElement("span"); b.className = "bawk"; b.textContent = SAYS[n++ % SAYS.length]; b.style.left = x + "px";
-    tr.append(b); setTimeout(() => b.remove(), 1500);
-    clearTimeout(t); t = setTimeout(() => tr.classList.remove("petted"), 1600);
+    const bb = document.createElement("span"); bb.className = "bawk"; bb.textContent = SAYS[n++ % SAYS.length]; bb.style.left = cx + "px";
+    tr.append(bb); setTimeout(() => bb.remove(), 1500);
+    clearTimeout(t); t = setTimeout(() => { tr.classList.remove("petted"); hold = pet.matches(":hover"); last = 0; setMode("idle", performance.now()); }, 1600);
   });
 }
 

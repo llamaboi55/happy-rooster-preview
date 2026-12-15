@@ -18,6 +18,8 @@ const BLURB = {
   "misc-gifts":"Metal roosters, drinkware, beach signs, ornaments and flags to take the island home.",
   "combo-caps-t-shirt":"Bundle a cap and a tee and save."};
 
+const TILE = {"womens-apparel":/women|ladies/i,"mens-apparel":/men|polo/i,"kids-apparel":/kid|youth|toddler/i,"hats":/hat|cap|trucker|snapback/i,
+  "robert-j-clancey-hawaiian-wear":/aloha|hawaii|camp shirt/i,"misc-gifts":/rooster/i};
 let DB = null;
 async function data() {
   if (DB) return DB;
@@ -26,7 +28,15 @@ async function data() {
   const byId = Object.fromEntries(c.map(x => [x.id, x]));
   const kids = id => c.filter(x => x.parent === id);
   const tree = id => [id, ...kids(id).flatMap(k => tree(k.id))];
-  const inCat = slug => { const cat = bySlug[slug]; if (!cat) return []; const ids = new Set(tree(cat.id)); return p.filter(x => x.cats.some(i => ids.has(i))); };
+  // Store data quirk: general kids tees are filed under Hawaiian Wear > Kids, so that tree only
+  // counts products tagged "Hawaiian Wear" directly.
+  const STRICT = new Set(["robert-j-clancey-hawaiian-wear"]);
+  const root = c => { while (c && byId[c.parent]) c = byId[c.parent]; return c; };
+  const inCat = slug => {
+    const cat = bySlug[slug]; if (!cat) return []; const ids = new Set(tree(cat.id));
+    const r = root(cat);
+    return p.filter(x => x.cats.some(i => ids.has(i)) && (!STRICT.has(r.slug) || x.cats.includes(r.id)));
+  };
   return DB = {p, c, bySlug, byId, kids, inCat, prod: Object.fromEntries(p.map(x => [x.slug, x])), pid: Object.fromEntries(p.map(x => [x.id, x]))};
 }
 
@@ -106,7 +116,7 @@ const P = {};
 P.home = async () => {
   const d = await data();
   const tiles = [["womens-apparel","Women"],["mens-apparel","Men"],["kids-apparel","Kids"],["hats","Hats"],["robert-j-clancey-hawaiian-wear","Hawaiian"],["misc-gifts","Gifts & more"]]
-    .filter(([s]) => d.bySlug[s]).map(([s, n]) => { const p = d.inCat(s).find(x => x.imgs.length); return `<a class="tile" href="shop.html?c=${s}">${p ? img(p, 0, false, "(min-width:900px) 33vw, 50vw") : ""}<span>${n}</span></a>`; }).join("");
+    .filter(([s]) => d.bySlug[s]).map(([s, n]) => { const pool = d.inCat(s).filter(x => x.imgs.length && x.stock); const p = pool.find(x => TILE[s] && TILE[s].test(x.name)) || pool[0]; return `<a class="tile" href="shop.html?c=${s}">${p ? img(p, 0, false, "(min-width:900px) 33vw, 50vw") : ""}<span>${n}</span></a>`; }).join("");
   $("#tiles").innerHTML = tiles;
   const best = d.inCat("best-selling"); const bs = (best.length ? best : d.p).filter(x => x.imgs.length).slice(0, 12);
   $("#best").innerHTML = bs.map(p => card(p)).join("");

@@ -249,3 +249,5 @@ footer .legal{border-top:1px solid #374151;margin-top:var(--s5);padding-top:var(
 @media(min-width:900px){.about{grid-template-columns:1fr 1.2fr}}
 .hero img{opacity:.78}
 footer .legal a{display:inline;min-height:0;text-decoration:underline}
+.hero img{object-position:62% 35%}
+@media(min-width:700px){.hero img{aspect-ratio:auto;height:min(68vh,560px)}}

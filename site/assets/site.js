@@ -138,7 +138,7 @@ function rooster() {
   }
   const SPEED = 23; // px per second, matched to the stride so the feet don't slide
   function tick(now) {
-    const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    const dt = Math.min(0.25, (now - (last || now)) / 1000); last = now;
     if (!hold && !tr.hidden) {
       if (mode === "walk") {
         x += dir * SPEED * dt;

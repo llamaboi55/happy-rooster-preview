@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -23,9 +23,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pillow requests
+      - name: Get product snapshot (only if not already saved in the repo)
+        run: |
+          if [ ! -f site/data/products.json ]; then
+            python scripts/build_data.py site || python scripts/mirror_preview.py site
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add site/data site/img
+            git commit -m "Save product data snapshot" && git push || true
+          fi
       - run: python scripts/render.py site
-      - name: Pull public product data and optimize images (read-only)
-        run: python scripts/build_data.py site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

@@ -135,7 +135,7 @@ def main():
             "imgs": imgs,
         })
 
-    with ThreadPoolExecutor(16) as ex:
+    with ThreadPoolExecutor(4) as ex:
         ok = list(ex.map(lambda j: save_webp(*j), jobs))
     print(sum(ok), "/", len(ok), "product images converted")
     # drop images that failed so the page never shows a broken image

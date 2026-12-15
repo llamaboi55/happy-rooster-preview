@@ -99,6 +99,8 @@ label{font-weight:500;display:block;margin-bottom:4px}
 .trust{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);padding:var(--s5) 0}
 .trust div{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:500}
 .trust svg{flex:none;width:28px;height:28px;color:var(--teal)}
+.trust .lbl{display:block}
+.trust a{display:block;white-space:nowrap;color:var(--teal);font-weight:600}
 @media(min-width:900px){.trust{grid-template-columns:repeat(4,1fr)}}
 
 section{padding:var(--s6) 0}
@@ -285,11 +287,14 @@ footer p{margin-bottom:var(--s2)}
 .rs .leg1{transform-origin:19px 28px}
 .rs .leg2{transform-origin:24px 28px}
 .rs .head{transform-origin:26px 19px}
+.rs .jaw{transform-box:view-box;transform-origin:33.8px 10px}
 .rs .bod{transform-origin:21px 30px}
 .petted .pet{animation:hr-hop .5s ease-out 2}
 .petted .rs .head{animation:hr-nuzzle .6s ease-in-out 2}
 @keyframes hr-hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-7px)}}
 @keyframes hr-nuzzle{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+.note{position:absolute;z-index:3;font:700 15px/1 Georgia,serif;text-shadow:0 0 2px #fff,0 0 1px #fff;pointer-events:none;opacity:0;animation:hr-note 1.5s ease-out forwards}
+@keyframes hr-note{0%{opacity:0;transform:translate(0,0) scale(.5) rotate(0)}15%{opacity:1}50%{transform:translate(calc(var(--dx) * .45),-14px) scale(1) rotate(calc(var(--r) * -.5))}100%{opacity:0;transform:translate(var(--dx),-30px) scale(1.15) rotate(var(--r))}}
 .heart{position:absolute;z-index:2;bottom:30px;font-size:16px;text-shadow:0 0 2px #fff;line-height:1;color:#E11D2E;pointer-events:none;animation:hr-heart 1.1s ease-out forwards}
 .bawk{position:absolute;z-index:1;bottom:46px;transform:translateX(-50%);background:#fff;color:var(--ink);font:700 12px/1 var(--head);padding:5px 8px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.18);white-space:nowrap;pointer-events:none;animation:hr-bawk 1.4s ease-out forwards}
 @keyframes hr-heart{from{opacity:1;transform:translate(0,0) scale(.7)}to{opacity:0;transform:translate(var(--dx),-30px) scale(1.2)}}

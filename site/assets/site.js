@@ -4,7 +4,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = c => "$" + (c / 100).toFixed(2);
-const FREE_SHIP = 12500;
+const FREE_SHIP = 20000;
 const MENU = [
   ["womens-apparel","Women"],["mens-apparel","Men"],["kids-apparel","Kids"],["hats","Hats"],
   ["robert-j-clancey-hawaiian-wear","Hawaiian"],["resort-wear","Resort"],["misc-gifts","Gifts"],["combo-caps-t-shirt","Combo deals"]];
@@ -118,7 +118,7 @@ function ld(obj) { const sc = document.createElement("script"); sc.type = "appli
 function rooster() {
   const tr = $(".rooster-track"); if (!tr) return;
   const hdr = $(".hdr"), rw = $(".rw", tr), rs = $(".rs", tr), pet = $(".pet", tr);
-  const P = { l1: $(".leg1", rs), l2: $(".leg2", rs), bod: $(".bod", rs), hb: $(".hb", rs), head: $(".head", rs) };
+  const P = { l1: $(".leg1", rs), l2: $(".leg2", rs), bod: $(".bod", rs), hb: $(".hb", rs), head: $(".head", rs), jaw: $(".jaw", rs) };
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p;
   const pick = w => { let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((r -= w[k]) < 0) return k; return Object.keys(w)[0]; };
@@ -136,7 +136,7 @@ function rooster() {
   }
 
   // pose: head offset/rotation, body lift/lean, leg angles/lifts (deg, px in the 40px viewBox)
-  const NEUTRAL = { hx: 0, hy: 0, hr: 0, by: 0, br: 0, l1: 0, l2: 0, y1: 0, y2: 0, jy: 0 };
+  const NEUTRAL = { hx: 0, hy: 0, hr: 0, by: 0, br: 0, l1: 0, l2: 0, y1: 0, y2: 0, jy: 0, jaw: 0 };
   const pose = { ...NEUTRAL };
   let walkAmt = 0, breath = 0;
   function draw() {
@@ -147,6 +147,7 @@ function rooster() {
     P.bod.style.transform = `translateY(${b.toFixed(2)}px) rotate(${pose.br.toFixed(2)}deg)`;
     P.hb.style.transform = `translate(${pose.hx.toFixed(2)}px,${pose.hy.toFixed(2)}px)`;
     P.head.style.transform = `rotate(${pose.hr.toFixed(1)}deg)`;
+    P.jaw.style.transform = `rotate(${pose.jaw.toFixed(1)}deg)`;
   }
 
   const E = {
@@ -172,7 +173,7 @@ function rooster() {
   }
   let phase = 0, v = 0;
   // energy drifts slowly, so some minutes he's lively and some minutes he's lazy
-  let energy = 1, pdir = 1, px = 0, lastCrow = -1e9;
+  let energy = 1, pdir = 1, px = 0, lastCrow = performance.now() - 40000; // first crow can come after ~20s
   const waitE = (a, b = a) => tw(rnd(a, b) / Math.pow(energy, .7));
 
   // plans happen against a "planned" position and direction, so queued turns and walks agree
@@ -207,7 +208,7 @@ function rooster() {
     if (!fast) waitE(.15, .7);
     const n = fast ? 3 + Math.floor(rnd(0, 3)) : 1 + Math.floor(rnd(0, 4));
     for (let i = 0; i < n; i++) {
-      tw(rnd(.07, .11), { hr: rnd(42, 54), hy: 4, hx: 1, br: rnd(7, 10) }, "lin");   // strike
+      tw(rnd(.07, .11), { hr: rnd(46, 58), hy: 4.5, hx: 1, br: rnd(7, 10) }, "lin");   // strike
       wait(.04, .12);
       tw(rnd(.12, .2), { hr: rnd(22, 32), hy: 1.8, hx: .4, br: rnd(4, 7) }, "out"); // come back up a bit
       if (i < n - 1) wait(fast ? rnd(.05, .15) : chance(.3) ? rnd(.5, 1.1) : rnd(.08, .3)); // uneven rhythm
@@ -262,13 +263,66 @@ function rooster() {
     tw(.25, { by: -.7, br: 1, hr: 0, hy: 0 }, "out"); tw(.2, { by: 0, br: 0 }, "io");
     if (chance(.4)) ruffle(); else waitE(.3, .7);
   }
-  function crow() {
-    tw(.45, { by: -1.8, br: -7, hr: -36, hy: -2.5, hx: 1 }, "io");
-    act(() => {
-      const bb = document.createElement("span"); bb.className = "bawk"; bb.textContent = "Cock-a-doodle-doo!";
-      bb.style.left = (x + 22) + "px"; tr.append(bb); setTimeout(() => bb.remove(), 1500);
+  // ---- crowing: head back, beak open, musical notes, and a synthesized "cock-a-doodle-doo" ----
+  let AC = null, crowedAloud = false;
+  try { crowedAloud = sessionStorage.getItem("hr-crowed") === "1"; } catch (e) {}
+  const unlock = () => { // browsers only allow sound after the visitor taps or clicks something
+    try {
+      if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); }
+      if (AC && AC.state === "suspended") AC.resume();
+    } catch (e) {}
+  };
+  ["pointerdown", "touchend", "keydown"].forEach(ev => addEventListener(ev, unlock, { passive: true }));
+  function crowSound() {
+    if (!AC || AC.state !== "running") return false;
+    const ac = AC, t0 = ac.currentTime + .03, end = t0 + 1.75;
+    const out = ac.createGain(); out.gain.value = .2; out.connect(ac.destination);
+    const bus = ac.createGain();
+    [[1150, 3, .9], [2650, 4, .45], [520, 1.2, .35]].forEach(([f, q, g]) => { // throat formants
+      const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = q;
+      const gg = ac.createGain(); gg.gain.value = g; bus.connect(bp).connect(gg).connect(out);
     });
-    for (let i = 0; i < 8; i++) tw(.08, { hr: -36 + (i % 2 ? 2.5 : -2.5) }, "lin");
+    const env = ac.createGain(); env.gain.value = 0; env.connect(bus);
+    const rasp = ac.createGain(); rasp.gain.value = .75; rasp.connect(env);
+    const lfo = ac.createOscillator(); lfo.frequency.value = 41;            // the scratchy rasp
+    const lfoG = ac.createGain(); lfoG.gain.value = .3; lfo.connect(lfoG).connect(rasp.gain);
+    const vib = ac.createOscillator(); vib.frequency.value = 6;             // wobble on the long note
+    const vibG = ac.createGain(); vibG.gain.setValueAtTime(0, t0); vibG.gain.setValueAtTime(14, t0 + .7); vib.connect(vibG);
+    const oscs = [0, 16, -9].map(d => { const o = ac.createOscillator(); o.type = "sawtooth"; o.detune.value = d; vibG.connect(o.frequency); o.connect(rasp); return o; });
+    // cock - a - doodle - dooooo: [start, length, start pitch, peak pitch, end pitch, loudness]
+    const S = [[0, .12, 560, 650, 600, .8], [.16, .09, 520, 560, 540, .55], [.31, .22, 650, 780, 730, .9], [.58, 1.12, 720, 880, 600, 1]];
+    S.forEach(([st, len, a, pk, z, lv]) => {
+      const t = t0 + st;
+      oscs.forEach(o => { o.frequency.setValueAtTime(a, t); o.frequency.linearRampToValueAtTime(pk, t + len * .35); o.frequency.linearRampToValueAtTime(z, t + len); });
+      env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(lv, t + .025);
+      env.gain.setValueAtTime(lv * .9, t + len * .75); env.gain.linearRampToValueAtTime(0, t + len);
+    });
+    [lfo, vib, ...oscs].forEach(o => { o.start(t0); o.stop(end); });
+    return true;
+  }
+  function notes(k) {
+    const bk = $(".beak", rs).getBoundingClientRect(), base = tr.getBoundingClientRect();
+    const NOTE = ["♪", "♫", "♬", "♩"], COL = ["#B3261E", "#00737F", "#D18F0E", "#1F2937"];
+    for (let i = 0; i < k; i++) {
+      const n = document.createElement("span"); n.className = "note";
+      n.textContent = NOTE[Math.floor(Math.random() * 4)]; n.style.color = COL[Math.floor(Math.random() * 4)];
+      n.style.left = (dir > 0 ? bk.right - 4 : bk.left - 4) - base.left + "px"; n.style.top = bk.top - base.top - 8 + "px";
+      n.style.setProperty("--dx", dir * rnd(10, 26) + "px"); n.style.setProperty("--r", rnd(-25, 25) + "deg");
+      n.style.animationDelay = i * .12 + "s"; tr.append(n); setTimeout(() => n.remove(), 1700 + i * 120);
+    }
+  }
+  function crow(aloud) {
+    tw(.45, { by: -1.8, br: -7, hr: -36, hy: -2.5, hx: 1 }, "io");   // chest out, head back
+    tw(.1, { jaw: 24 }, "out");                                      // beak open
+    act(() => {
+      if (aloud || !crowedAloud) if (crowSound()) { crowedAloud = true; try { sessionStorage.setItem("hr-crowed", "1"); } catch (e) {} }
+      notes(2);
+    });
+    for (let i = 0; i < 14; i++) {
+      tw(.085, { hr: -36 + (i % 2 ? 2.5 : -2.5), jaw: i < 4 ? 18 + (i % 2) * 6 : 24 }, "lin");
+      if (i === 5 || i === 9) act(() => notes(2));
+    }
+    tw(.12, { jaw: 0 }, "out");
     tw(.5, { by: 0, br: 0, hr: 0, hy: 0, hx: 0 }, "io"); waitE(.5, 1.2);
   }
   function ruffle() {
@@ -288,7 +342,7 @@ function rooster() {
     walk:    { stand: 3, peck: 3, scratch: 1.5, look: 2, walk: .6, hop: .5, doubletake: .8, drink: .5 },
     peck:    { walk: 3, forage: 1.5, stand: 2, scratch: 1, look: 1.5, ruffle: .4, rest: .8, drink: .6, hop: .4 },
     scratch: { walk: 3, stand: 2, look: 2, forage: 1, dash: .5 },
-    stand:   { walk: 3.5, peck: 2, look: 1.2, scratch: 1, forage: 1.5, sit: .6, stretch: .3, ruffle: .3, dash: .6, hop: .4, crow: .25 },
+    stand:   { walk: 3.5, peck: 2, look: 1.2, scratch: 1, forage: 1.5, sit: .6, stretch: .3, ruffle: .3, dash: .6, hop: .4, crow: .5 },
     look:    { walk: 3.5, peck: 2, forage: 1.5, dash: .8, scratch: 1 },
     doubletake: { dash: 2, walk: 2, look: 1, peck: 1 },
     rest:    { walk: 4, look: 2, peck: 2, stretch: .5, sit: .4 },
@@ -296,7 +350,7 @@ function rooster() {
     stretch: { walk: 3, stand: 2, look: 1, crow: .3 },
     forage:  { stand: 2, walk: 2, look: 2, drink: .8, ruffle: .5, sit: .5, hop: .4 },
     dash:    { stand: 2, look: 2, forage: 1.5, walk: 1.5 },
-    hop:     { walk: 3, peck: 2, look: 1.5, hop: .3 },
+    hop:     { walk: 3, peck: 2, look: 1.5, hop: .3, crow: .4 },
     drink:   { walk: 3, stand: 2, ruffle: .6, peck: 1 },
     sit:     { walk: 3, peck: 2, stretch: 1, look: 1 },
     crow:    { walk: 3, stand: 2, peck: 1 }
@@ -306,7 +360,7 @@ function rooster() {
     pdir = dir; px = x;
     const w = { ...W[mood] };
     if (mood !== "walk") delete w[mood];                       // no back-to-back repeats
-    if (now - lastCrow < 60000) delete w.crow;                 // crows rarely
+    if (now - lastCrow < 60000) delete w.crow;                 // crows about once a minute at most                 // crows rarely
     if (max < 12) { delete w.walk; delete w.forage; delete w.dash; }
     mood = pick(w);
     if (mood === "walk") {
@@ -379,9 +433,16 @@ function rooster() {
   let mouseOver = false, petting = false;
   pet.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { mouseOver = true; hold = true; } });
   pet.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { mouseOver = false; if (!petting) { hold = false; settle(); } } });
-  const SAYS = ["Bawk! ♥", "Cluck cluck!", "More pets!", "Cock-a-doodle-doo!"];
+  const SAYS = ["Bawk! ♥", "Cluck cluck!", "More pets!", "CROW"];
   let t, n = 0;
   pet.addEventListener("click", () => {
+    unlock();
+    if (!still && SAYS[n % SAYS.length] === "CROW") { // every 4th pet: a proper crow, with sound
+      n++; clearTimeout(t); tr.classList.remove("petted"); petting = false; hold = false;
+      Q = []; cur = null; v = 0; mood = "crow"; lastCrow = performance.now();
+      tw(.15, { ...NEUTRAL }, "out"); crow(true); act(() => { hold = mouseOver; });
+      return;
+    }
     const pr = pet.getBoundingClientRect(), base = tr.getBoundingClientRect(), cx = pr.left - base.left + pr.width / 2;
     hold = true; petting = true; Object.assign(pose, NEUTRAL); breath = 0; draw();
     tr.classList.remove("petted"); void tr.offsetWidth; tr.classList.add("petted");
@@ -426,7 +487,7 @@ P.shop = async () => {
     const top = parent ? (d.byId[parent.parent] ? d.byId[parent.parent].slug : parent.slug) : slug;
     $("#blurb").textContent = BLURB[slug] || BLURB[top] || "";
   } else { list = d.p; title = "Shop all"; }
-  meta((term ? "Search" : (cat ? cat.name : "Shop all")) + " – Happy Rooster Key West", cat ? `${cat.name} from Happy Rooster Key West. ${BLURB[slug] || ""} Free 2-day shipping on $125+.` : "Shop Key West tees, hats, Hawaiian shirts and gifts from Happy Rooster.");
+  meta((term ? "Search" : (cat ? cat.name : "Shop all")) + " – Happy Rooster Key West", cat ? `${cat.name} from Happy Rooster Key West. ${BLURB[slug] || ""} Free shipping on orders over $200.` : "Shop Key West tees, hats, Hawaiian shirts and gifts from Happy Rooster.");
   if (cat) ld({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":new URL("index.html",location).href},{"@type":"ListItem","position":2,"name":cat.name,"item":location.href}]});
   $("#title").innerHTML = title; $("#crumbs").innerHTML = crumbs;
 
@@ -504,7 +565,7 @@ P.product = async () => {
       <button class="btn" id="add" ${p.stock ? "" : "disabled"}>${p.stock ? "Add to cart" : "Sold out"}</button></div>
     <div class="pay">Secure checkout: <span>Visa</span><span>Mastercard</span><span>Amex</span><span>Discover</span><span>Apple Pay</span><span>Google Pay</span></div>
     <details open><summary>Details</summary><div>${p.desc ? `<p>${esc(p.desc)}</p>` : ""}<p><span class="owner">[OWNER: add fabric, fit, weight and care instructions]</span></p></div></details>
-    <details><summary>Shipping</summary><div><p>Free 2-day shipping on orders of $125+ with code HRFREESHIPPING. For other orders we compare USPS, UPS and other carriers for your address and use the cheapest rate, shown before you pay. <a href="shipping.html">Shipping policy</a></p></div></details>
+    <details><summary>Shipping</summary><div><p>Free shipping on orders over $200 with code HRFREESHIPPING. For other orders we compare USPS, UPS and other carriers for your address and use the cheapest rate, shown before you pay. <a href="shipping.html">Shipping policy</a></p></div></details>
     <details><summary>Returns &amp; exchanges</summary><div><p><span class="owner">[OWNER: return window and conditions]</span>. <a href="returns.html">Returns policy</a></p></div></details>
   </div>`;
   // gallery thumbs
@@ -557,7 +618,7 @@ P.cart = async () => {
         <div class="qty" style="margin-top:8px;width:max-content"><button type="button" aria-label="Decrease" data-q="-1" data-k='${esc(l.k)}'>−</button><input value="${l.qty}" aria-label="Quantity" readonly><button type="button" aria-label="Increase" data-q="1" data-k='${esc(l.k)}'>+</button></div>
         <button class="rm" data-rm='${esc(l.k)}'>Remove</button></div>
       <b>${money(unit(p) * l.qty)}</b></div>`; }).join("") + `
-      <div class="ship-bar">${left > 0 ? `You're <b>${money(left)}</b> away from <b>free 2-day shipping</b>.` : `🎉 You qualify for <b>free 2-day shipping</b> — use code <b>HRFREESHIPPING</b> at checkout.`}
+      <div class="ship-bar">${left > 0 ? `You're <b>${money(left)}</b> away from <b>free shipping</b>.` : `🎉 You qualify for <b>free shipping</b> — use code <b>HRFREESHIPPING</b> at checkout.`}
         <div class="bar"><i style="width:${Math.min(100, sub / FREE_SHIP * 100)}%"></i></div></div>
       <div class="sum"><span>Subtotal</span><span>${money(sub)}</span></div>
       <p class="note">Shipping (cheapest of USPS, UPS and others for your address) and tax are shown before you pay. Guest checkout — no account needed.</p>

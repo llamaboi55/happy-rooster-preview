@@ -339,7 +339,7 @@ function rooster() {
 
   // ---- two tricks at the right end: peeking into the magnifying glass, and stealing a shirt from the cart ----
   const searchBtn = $(".hdr .search-btn"), cartBtn = $('.hdr .icons a[href="cart.html"]');
-  let trickN = 0, eye = null, loot = null, lootT = null, lastTrick = performance.now() - 12000;
+  let trickN = 0, eyeOnAt = 0, eye = null, loot = null, lootT = null, lastTrick = performance.now() - 12000;
   const hrel = r => { const h = hdr.getBoundingClientRect(); return { x: r.left - h.left, y: r.top - h.top, w: r.width, h: r.height }; };
   function beakPt() { const b = hrel($(".beak", rs).getBoundingClientRect()); return { x: dir > 0 ? b.x + b.w : b.x, y: b.y + b.h / 2 }; }
   function showEye(on) {
@@ -347,6 +347,7 @@ function rooster() {
     if (!eye) { eye = document.createElement("span"); eye.className = "bigeye"; eye.innerHTML = "<i></i>"; hdr.append(eye); }
     const s = hrel(searchBtn.getBoundingClientRect()); // lens centre is 1px up-left of the icon centre
     eye.style.left = s.x + s.w / 2 - 1 + "px"; eye.style.top = s.y + s.h / 2 - 1 + "px"; eye.classList.toggle("on", on);
+    eyeOnAt = on ? performance.now() : 0;
   }
   function putLoot(p) { loot.style.transform = `translate(${(p.x - 11).toFixed(1)}px,${(p.y - 4).toFixed(1)}px) rotate(${(p.r || 0).toFixed(1)}deg)`; }
   function dropLoot() { if (loot) loot.remove(); loot = null; lootT = null; }
@@ -500,6 +501,7 @@ function rooster() {
       }
       breath = .35 * Math.sin(now / 1000 * 2 * Math.PI / 2.4) * (1 - walkAmt);
       draw(); moveLoot(now);
+      if (eyeOnAt && (now - eyeOnAt > 1600 || x < max - 4)) showEye(false); // the eye only shows while his head is at the lens
     } catch (err) { Q = []; cur = null; v = 0; mood = "stand"; showEye(false); dropLoot(); over = 0; hdr.classList.remove("peekon"); x = Math.min(x, max); } // recover instead of freezing
   }
   function settle(happy) {

@@ -136,7 +136,7 @@ section{padding:var(--s6) 0}
 .crumbs{font-size:14px;color:var(--muted);padding:var(--s3) 0}
 .crumbs a{color:var(--muted)}
 .chips{display:flex;gap:var(--s2);overflow-x:auto;padding-bottom:var(--s3)}
-.chip{flex:none;min-height:40px;display:inline-flex;align-items:center;padding:0 var(--s4);border:1px solid #9CA3AF;border-radius:20px;
+.chip{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 var(--s4);border:1px solid #9CA3AF;border-radius:20px;
   color:var(--ink);text-decoration:none;font-size:15px;background:#fff;cursor:pointer}
 .chip.on,.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .toolbar{display:flex;gap:var(--s2);align-items:center;margin:var(--s3) 0 var(--s4)}

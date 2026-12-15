@@ -91,6 +91,9 @@ def save_webp(src, dest_base, widths):
         return False
 
 
+CAT_NAMES = {"misc-gifts": "Gifts & More", "kids-apparel": "Kids’ Apparel", "robert-j-clancey-hawaiian-wear": "Hawaiian Wear", "combo-caps-t-shirt": "Cap + Tee Combos", "tank-tops-2": "Tank Tops", "kids-t-shirt": "Kids T-Shirts", "men-sweatshirts": "Men’s Sweatshirts", "men-t-shirts": "Men’s T-Shirts", "women-sweatshirts": "Women’s Sweatshirts", "women-t-shirts": "Women’s T-Shirts", "metal-rooster": "Metal Roosters", "mens-resort-wear": "Men’s Resort Wear", "womens-resort-wear": "Women’s Resort Wear"}
+
+
 def main():
     os.makedirs(os.path.join(OUT, "data"), exist_ok=True)
     cats = get_all("products/categories")
@@ -143,7 +146,8 @@ def main():
     save_webp(LOGO, "img/logo", (300,))
     save_webp(HERO, "img/hero", (640, 1280))
 
-    cat_out = [{"id": c["id"], "slug": c["slug"], "name": html.unescape(c["name"]),
+    cat_out = [{"id": c["id"], "slug": c["slug"], "orig": html.unescape(c["name"]),
+                "name": CAT_NAMES.get(c["slug"], clean_name(c["name"])),
                 "parent": c["parent"], "count": c["count"]} for c in cats]
     with open(os.path.join(OUT, "data/products.json"), "w") as f:
         json.dump(out, f, separators=(",", ":"))

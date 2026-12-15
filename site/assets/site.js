@@ -185,7 +185,10 @@ P.product = async () => {
   ld({"@context":"https://schema.org","@type":"Product","name":p.name,"sku":String(p.id),
     "description":p.short || p.desc || p.name,"image":p.imgs.map(i => new URL(i.b + "-800.webp", location).href),
     "offers":{"@type":"Offer","priceCurrency":"USD","price":((p.min || p.price) / 100).toFixed(2),"seller":{"@type":"Organization","name":"Happy Rooster Gift Shop"},"availability":p.stock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock","url":location.href}});
-  const cat = p.cats.map(i => d.byId[i]).find(c => c && !["best-selling"].includes(c.slug));
+  const top = c => { while (c && d.byId[c.parent]) c = d.byId[c.parent]; return c; };
+  const MENUSET = new Set(MENU.map(m => m[0])), SKIP = new Set(["best-selling","our-favorites","uncategorized","apparel"]);
+  const pcats = p.cats.map(i => d.byId[i]).filter(c => c && !SKIP.has(c.slug));
+  const cat = pcats.filter(c => MENUSET.has(top(c).slug) || (d.byId[c.parent] && MENUSET.has(d.byId[c.parent].slug))).sort((a, b) => (b.parent ? 1 : 0) - (a.parent ? 1 : 0))[0] || pcats[0];
   const parent = cat && d.byId[cat.parent];
   $("#crumbs").innerHTML = `<a href="index.html">Home</a> / ${parent ? `<a href="shop.html?c=${parent.slug}">${esc(parent.name)}</a> / ` : ""}${cat ? `<a href="shop.html?c=${cat.slug}">${esc(cat.name)}</a>` : ""}`;
   const opts = p.attrs.filter(a => a.var || a.terms.length > 1);

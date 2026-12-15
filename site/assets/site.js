@@ -93,6 +93,14 @@ function header() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
 }
 
+
+function meta(title, desc) {
+  document.title = title;
+  let m = $('meta[name="description"]'); if (!m) { m = document.createElement("meta"); m.name = "description"; document.head.append(m); }
+  if (desc) m.content = desc.slice(0, 155);
+}
+function ld(obj) { const sc = document.createElement("script"); sc.type = "application/ld+json"; sc.textContent = JSON.stringify(obj); document.head.append(sc); }
+
 /* ---------- pages ---------- */
 const P = {};
 P.home = async () => {
@@ -123,7 +131,8 @@ P.shop = async () => {
     const top = parent ? (d.byId[parent.parent] ? d.byId[parent.parent].slug : parent.slug) : slug;
     $("#blurb").textContent = BLURB[slug] || BLURB[top] || "";
   } else { list = d.p; title = "Shop all"; }
-  document.title = (term ? "Search" : (cat ? cat.name : "Shop all")) + " – Happy Rooster Key West";
+  meta((term ? "Search" : (cat ? cat.name : "Shop all")) + " – Happy Rooster Key West", cat ? `${cat.name} from Happy Rooster Key West. ${BLURB[slug] || ""} Free 2-day shipping on $125+.` : "Shop Key West tees, hats, Hawaiian shirts and gifts from Happy Rooster.");
+  if (cat) ld({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":new URL("index.html",location).href},{"@type":"ListItem","position":2,"name":cat.name,"item":location.href}]});
   $("#title").innerHTML = title; $("#crumbs").innerHTML = crumbs;
 
   // filters from the products in view
@@ -172,7 +181,10 @@ P.shop = async () => {
 P.product = async () => {
   const d = await data(); const p = d.prod[new URLSearchParams(location.search).get("p")];
   if (!p) { $("#pdp").innerHTML = `<div class="empty"><h1>Product not found</h1><p><a href="shop.html">Browse the shop</a></p></div>`; return; }
-  document.title = `${p.name} – Happy Rooster Key West`;
+  meta(`${p.name} – Happy Rooster Key West`, p.short || p.desc || `${p.name} from Happy Rooster, Key West.`);
+  ld({"@context":"https://schema.org","@type":"Product","name":p.name,"sku":String(p.id),
+    "description":p.short || p.desc || p.name,"image":p.imgs.map(i => new URL(i.b + "-800.webp", location).href),
+    "offers":{"@type":"Offer","priceCurrency":"USD","price":((p.min || p.price) / 100).toFixed(2),"seller":{"@type":"Organization","name":"Happy Rooster Gift Shop"},"availability":p.stock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock","url":location.href}});
   const cat = p.cats.map(i => d.byId[i]).find(c => c && !["best-selling"].includes(c.slug));
   const parent = cat && d.byId[cat.parent];
   $("#crumbs").innerHTML = `<a href="index.html">Home</a> / ${parent ? `<a href="shop.html?c=${parent.slug}">${esc(parent.name)}</a> / ` : ""}${cat ? `<a href="shop.html?c=${cat.slug}">${esc(cat.name)}</a>` : ""}`;

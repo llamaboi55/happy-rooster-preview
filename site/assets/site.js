@@ -274,7 +274,7 @@ function rooster() {
       }
     } catch (e) {}
   };
-  ["pointerup", "touchend", "click", "keydown"].forEach(ev => addEventListener(ev, unlock, { passive: true }));
+
   function crowSound() {
     if (!AC || AC.state !== "running") return false;
     const ac = AC, t0 = ac.currentTime + .03, end = t0 + 1.75;
@@ -317,7 +317,6 @@ function rooster() {
     tw(.45, { by: -1.8, br: -7, hr: -36, hy: -2.5, hx: 1 }, "io");   // chest out, head back
     tw(.1, { jaw: 24 }, "out");                                      // beak open
     act(() => {
-      if (crowSound()) crowedAloud = true;
       notes(2);
     });
     for (let i = 0; i < 14; i++) {
@@ -473,7 +472,6 @@ function rooster() {
     if (!hold && !tr.hidden) try {
       let guard = 0;
       while (guard++ < 40) {
-        if (wantCrow && !loot && !over && !petting) { wantCrow = false; Q = []; cur = null; v = 0; mood = "crow"; lastCrow = now; tw(.15, { ...NEUTRAL }, "out"); crow(true); }
         if (!cur) { if (!Q.length) plan(now); cur = Q.shift(); start(cur, now); }
         if (cur.fn) { cur = null; continue; }
         if (cur.walk !== undefined) {
@@ -522,7 +520,7 @@ function rooster() {
   const SAYS = ["Bawk! ♥", "Cluck cluck!", "More pets!", "CROW"];
   let t, n = 0;
   pet.addEventListener("click", () => {
-    unlock();
+
     if (!still && SAYS[n % SAYS.length] === "CROW") { // every 4th pet: a proper crow, with sound
       n++; clearTimeout(t); tr.classList.remove("petted"); petting = false; hold = false;
       Q = []; cur = null; v = 0; mood = "crow"; lastCrow = performance.now(); showEye(false); dropLoot();

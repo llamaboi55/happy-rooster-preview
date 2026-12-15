@@ -512,8 +512,11 @@ function rooster() {
     else { mood = "stand"; wait(.3, .7); }
   }
 
-  place(); addEventListener("resize", place); addEventListener("load", place);
+  place(); addEventListener("load", place);
   document.fonts && document.fonts.ready.then(place);
+  // rotating the phone or resizing moves the icons: cancel any peek/theft so nothing is left floating
+  const relayout = () => { if (eyeOnAt || loot || over) settle(); else showEye(false); place(); };
+  addEventListener("resize", relayout); addEventListener("orientationchange", () => setTimeout(relayout, 250));
   if (!still) requestAnimationFrame(tick);
   // stop when a mouse hovers so he's easy to catch. Tracked by pointer events, not :hover,
   // because phones keep :hover stuck on after a tap and he'd freeze for good.

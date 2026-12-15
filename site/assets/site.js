@@ -365,14 +365,14 @@ function rooster() {
       const d = Math.max(0, lx - (e.left + e.width / 2) - hx * k);
       over = d + 2; hdr.classList.add("peekon");
       const steps = [
-        { walk: true, d, wd: 1, v: 12 },
+        { walk: true, d, wd: 1, v: 16 },
         { dur: .35, to: { hx, hy: hyT, hr: -2, br: -3 }, ease: "io" },
         { fn: () => showEye(true) },
-        { dur: .5 }, { dur: .08, to: { hr: -5 }, ease: "snap" }, { dur: .6 }, { dur: .08, to: { hr: 1 }, ease: "snap" }, { dur: .7 },
+        { dur: .45, ease: "lin" }, { dur: .08, to: { hr: -5 }, ease: "snap" }, { dur: .5, ease: "lin" },   // a quick look, ~1s
         { fn: () => showEye(false) },
         { dur: .14, to: { hx: -1, hy: -1, hr: -18 }, ease: "snap" },        // pulls back, startled
-        { dur: .3 },
-        { walk: true, d: d, wd: -1, v: 14 },
+        { dur: .2, ease: "lin" },
+        { walk: true, d: d, wd: -1, v: 18 },
         { fn: () => { over = 0; hdr.classList.remove("peekon"); px = max; } },
         { dur: .3, to: { hx: 0, hy: 0, hr: 0, br: 0 }, ease: "io" }
       ];
@@ -482,7 +482,7 @@ function rooster() {
           if (rem - step < .15 || v < .5 && rem < 1) { v = 0; cur = null; }
           break;
         }
-        const t = cur.dur ? Math.min(1, (now - cur.t0) / 1000 / cur.dur) : 1, e = E[cur.ease](t);
+        const t = cur.dur ? Math.min(1, (now - cur.t0) / 1000 / cur.dur) : 1, e = (E[cur.ease] || E.lin)(t);
         for (const k in cur.to) pose[k] = cur.from[k] + (cur.to[k] - cur.from[k]) * e;
         if (t >= 1) { cur = null; continue; }
         break;
@@ -500,7 +500,7 @@ function rooster() {
       }
       breath = .35 * Math.sin(now / 1000 * 2 * Math.PI / 2.4) * (1 - walkAmt);
       draw(); moveLoot(now);
-    } catch (err) { Q = []; cur = null; v = 0; mood = "stand"; } // recover instead of freezing
+    } catch (err) { Q = []; cur = null; v = 0; mood = "stand"; showEye(false); dropLoot(); over = 0; hdr.classList.remove("peekon"); x = Math.min(x, max); } // recover instead of freezing
   }
   function settle(happy) {
     showEye(false); dropLoot(); over = 0; hdr.classList.remove("peekon"); x = Math.min(x, max); // drops whatever he was up to

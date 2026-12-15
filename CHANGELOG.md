@@ -2,6 +2,8 @@
 
 Preview: https://llamaboi55.github.io/happy-rooster-preview/ (design preview only; the live store is untouched)
 
+Full before/after report (Google Doc): https://docs.google.com/document/d/1dVHmS_w1erSUpfqeJp2XrX78PJO-Mfc7SprV_iPbtHg/edit
+
 | # | Area | Change | Why (audit finding) |
 |---|------|--------|---------------------|
 | 1 | Speed | Product photos converted to WebP at 400/800px, lazy-loaded below the fold; hero image preloaded with fixed size | Live mobile PageSpeed 45–46, LCP 8.4–15.8s, page weight 4.9 MB |
@@ -21,3 +23,5 @@ Preview: https://llamaboi55.github.io/happy-rooster-preview/ (design preview onl
 | 15 | SEO | Unique titles and meta descriptions on every page; Open Graph tags | No meta description on home or product pages |
 | 16 | SEO | Structured data: Organization, 4 Store locations (with Google Maps links and coordinates), Product (price, stock), Breadcrumbs | No structured data found |
 | 17 | Local SEO | A page per store (address, hours, phone, directions) linked from home, footer and contact; names match the Google Maps listings | Store pages missing; listing names differ from the site |
+| 18 | Photos | Hero, About and signup use real Key West photos from Unsplash (free for commercial use, credited in the footer); storefront photo moved to the stores section | Owner didn't want AI-looking images |
+| 19 | QA | Link check (13 pages, 0 broken), every menu category, search, 404, sold-out and variable products; all buttons ≥ 44px; preview PageSpeed 98 / 100 / 100 | Double check before reporting |

@@ -111,13 +111,19 @@ function meta(title, desc) {
 }
 function ld(obj) { const sc = document.createElement("script"); sc.type = "application/ld+json"; sc.textContent = JSON.stringify(obj); document.head.append(sc); }
 
-/* ---------- walking rooster ---------- */
+/* ---------- walking rooster ----------
+   A small motion engine: every body part is posed from JS each frame. Behaviours (walk, stand,
+   peck, scratch, look around, ruffle, stretch) are queued as tweens with random timing, so no two
+   loops look the same, and he spends most of his time standing still like a real chicken. */
 function rooster() {
   const tr = $(".rooster-track"); if (!tr) return;
   const hdr = $(".hdr"), rw = $(".rw", tr), rs = $(".rs", tr), pet = $(".pet", tr);
+  const P = { l1: $(".leg1", rs), l2: $(".leg2", rs), bod: $(".bod", rs), hb: $(".hb", rs), head: $(".head", rs) };
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  let max = 0, x = 0, dir = 1, mode = "idle", until = 0, last = 0, hold = false, placed = false;
+  const rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p;
+  const pick = w => { let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((r -= w[k]) < 0) return k; return Object.keys(w)[0]; };
+  let max = 0, x = 0, dir = 1, last = 0, hold = false, placed = false;
+
   function place() {
     const h = hdr.getBoundingClientRect(), logo = $(".hdr .logo").getBoundingClientRect();
     const nav = $(".hdr nav"), nr = nav && nav.offsetParent ? nav.getBoundingClientRect() : null;
@@ -128,41 +134,184 @@ function rooster() {
     if (!placed) { x = still ? max / 2 : rnd(0, max); placed = true; }
     x = Math.min(x, max); draw();
   }
-  function draw() { rw.style.transform = `translateX(${x.toFixed(1)}px)`; rs.style.transform = `scaleX(${dir})`; }
-  function setMode(m, now) {
-    mode = m; tr.classList.toggle("walking", m === "walk"); tr.classList.remove("pecking", "looking");
-    if (m === "walk") until = now + rnd(1800, 4500);
-    else if (m === "peck") { until = now + 1200; tr.classList.add("pecking"); }
-    else if (m === "look") { until = now + 1300; tr.classList.add("looking"); }
-    else until = now + rnd(500, 1400);
+
+  // pose: head offset/rotation, body lift/lean, leg angles/lifts (deg, px in the 40px viewBox)
+  const NEUTRAL = { hx: 0, hy: 0, hr: 0, by: 0, br: 0, l1: 0, l2: 0, y1: 0, y2: 0 };
+  const pose = { ...NEUTRAL };
+  let walkAmt = 0, breath = 0;
+  function draw() {
+    const b = pose.by + breath;
+    rw.style.transform = `translateX(${x.toFixed(2)}px)`; rs.style.transform = `scaleX(${dir})`;
+    P.l1.style.transform = `translateY(${pose.y1.toFixed(2)}px) rotate(${pose.l1.toFixed(1)}deg)`;
+    P.l2.style.transform = `translateY(${pose.y2.toFixed(2)}px) rotate(${pose.l2.toFixed(1)}deg)`;
+    P.bod.style.transform = `translateY(${b.toFixed(2)}px) rotate(${pose.br.toFixed(2)}deg)`;
+    P.hb.style.transform = `translate(${pose.hx.toFixed(2)}px,${pose.hy.toFixed(2)}px)`;
+    P.head.style.transform = `rotate(${pose.hr.toFixed(1)}deg)`;
   }
-  const SPEED = 23; // px per second, matched to the stride so the feet don't slide
+
+  const E = {
+    lin: t => t,
+    io: t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2,     // smooth both ends
+    out: t => 1 - (1 - t) ** 3,                                   // quick start, soft landing
+    snap: t => 1 - (1 - t) ** 5,                                  // chicken head jerk: fast then still
+    back: t => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2        // tiny overshoot
+  };
+  // queue of steps: {dur, to, ease} tweens, {walk: targetX, v: speed} moves, {fn} instant actions
+  let Q = [], cur = null, mood = "start";
+  const tw = (dur, to = {}, ease = "io") => Q.push({ dur, to, ease });
+  const wait = (a, b = a) => tw(rnd(a, b));
+  const act = fn => Q.push({ fn });
+
+  // one walking cycle (both legs) covers this many px so the feet don't slide
+  const STRIDE = 8.4, ACC = 38;
+  function legAt(p) { // returns [deg, lift] for leg phase p (0..1): plant forward, sweep back, lift and swing
+    if (p < .6) return [-20 + 38 * (p / .6), 0];
+    if (p < .8) { const q = (p - .6) / .2; return [18 - 22 * q, -3 * Math.sin(q * Math.PI / 2)]; }
+    const q = (p - .8) / .2; return [-4 - 16 * q, -3 * Math.cos(q * Math.PI / 2)];
+  }
+  let phase = 0, v = 0;
+
+  function walkPlan(dist, speed) {
+    const room = dir > 0 ? max - x : x;
+    if (room < 10) { turn(); return walkPlan(dist, speed); }
+    const d = Math.min(room, dist);
+    tw(rnd(.12, .25), { hr: rnd(-4, 6), hy: 0, hx: 0, br: 0 }, "out"); // look where he's going
+    Q.push({ walk: x + dir * d, v: speed });
+  }
+  function turn() {
+    tw(rnd(.15, .3), { hr: rnd(-10, 0) }, "snap");
+    act(() => { dir = -dir; });
+    wait(.35, .6);
+  }
+  function lookAround() {
+    const n = 1 + Math.floor(rnd(0, 3.4));
+    for (let i = 0; i < n; i++) {
+      tw(rnd(.07, .14), { hr: rnd(-22, 10), hy: rnd(-1.2, .6), hx: rnd(-1, 1.2) }, "snap"); // quick jerk…
+      wait(.35, 1.6);                                                                         // …then hold still
+    }
+  }
+  function pecks() {
+    tw(rnd(.2, .35), { hr: rnd(18, 26), hy: 1.5, br: rnd(4, 7), hx: .5 }, "io"); // head down to look at the ground
+    wait(.15, .7);
+    const n = 1 + Math.floor(rnd(0, 4));
+    for (let i = 0; i < n; i++) {
+      const deep = rnd(42, 54);
+      tw(rnd(.07, .11), { hr: deep, hy: 4, hx: 1, br: rnd(7, 10) }, "lin");   // strike
+      wait(.04, .12);
+      tw(rnd(.12, .2), { hr: rnd(22, 32), hy: 1.8, hx: .4, br: rnd(4, 7) }, "out"); // come back up a bit
+      if (i < n - 1) wait(chance(.3) ? rnd(.5, 1.1) : rnd(.08, .3));             // uneven rhythm
+    }
+    if (chance(.5)) { wait(.2, .5); tw(.22, { hr: -14, hy: -1 }, "snap"); tw(.25, { hr: -4, hy: 0 }, "io"); } // swallow
+    else tw(rnd(.25, .4), { hr: rnd(-8, 4), hy: 0, hx: 0, br: 0 }, "io");
+    wait(.3, 1.2);
+  }
+  function scratch() {
+    tw(.2, { br: 4, hr: 10 }, "io");
+    const leg = chance(.5) ? ["l1", "y1"] : ["l2", "y2"], k = 1 + Math.floor(rnd(1, 3));
+    for (let i = 0; i < k; i++) {
+      tw(rnd(.08, .12), { [leg[0]]: -8, [leg[1]]: -2 }, "out");  // lift
+      tw(rnd(.1, .14), { [leg[0]]: rnd(28, 36), [leg[1]]: 0 }, "lin"); // drag the ground backwards
+      tw(.12, { [leg[0]]: 0 }, "io");
+      wait(.05, .2);
+    }
+    if (chance(.75)) pecks(); else { tw(.25, { br: 0, hr: 18 }, "io"); wait(.4, .9); tw(.25, { hr: 0 }, "io"); }
+  }
+  function ruffle() {
+    tw(.15, { by: -1, br: -2 }, "out");
+    for (let i = 0; i < 6; i++) tw(.045, { br: i % 2 ? -4 : 4, hr: i % 2 ? 6 : -6 }, "lin");
+    tw(.2, { by: 0, br: 0, hr: 0 }, "out");
+    wait(.4, 1);
+  }
+  function stretch() { // stands tall, head up, holds, settles
+    tw(.4, { by: -1.5, hr: -28, hy: -2, br: -5 }, "io"); wait(.6, 1.1);
+    tw(.45, { by: 0, hr: 0, hy: 0, br: 0 }, "io"); wait(.3, .8);
+  }
+  function rest() { tw(.4, { ...NEUTRAL }, "io"); wait(1.5, 4.5); if (chance(.5)) lookAround(); }
+
+  function plan() {
+    const W = {
+      start:   { walk: 3, stand: 2, peck: 2 },
+      walk:    { stand: 4, peck: 3.5, scratch: 1.5, look: 2, walk: .6 },
+      peck:    { walk: 3, peck: 1.2, stand: 2.5, scratch: 1, look: 2, ruffle: .4, rest: 1 },
+      scratch: { walk: 3, stand: 2, look: 2, peck: 1 },
+      stand:   { walk: 4, peck: 2.5, look: 1.5, scratch: 1, rest: 1, stretch: .3, ruffle: .3 },
+      look:    { walk: 4, peck: 2, stand: 1, scratch: 1 },
+      rest:    { walk: 4, look: 2, peck: 2, stretch: .5 },
+      ruffle:  { walk: 3, stand: 2, peck: 2 },
+      stretch: { walk: 3, stand: 2, look: 1 }
+    }[mood];
+    mood = pick(W);
+    if (mood === "walk") {
+      if (chance(.3)) turn(); // sometimes changes his mind about direction
+      const r = Math.random();
+      if (r < .3) walkPlan(rnd(5, 14), rnd(7, 12));       // a couple of steps
+      else if (r < .85) walkPlan(rnd(14, 45), rnd(10, 18));
+      else walkPlan(rnd(40, 90), rnd(16, 24));             // a purposeful trot
+      if (chance(.35)) { wait(.15, .5); lookAround(); }
+    }
+    else if (mood === "stand") { tw(.3, { hr: rnd(-6, 6), hy: 0, hx: 0, br: 0 }, "io"); wait(.7, 2.8); if (chance(.6)) lookAround(); }
+    else if (mood === "peck") pecks();
+    else if (mood === "scratch") scratch();
+    else if (mood === "look") lookAround();
+    else if (mood === "ruffle") ruffle();
+    else if (mood === "stretch") stretch();
+    else rest();
+  }
+
+  function start(s, now) {
+    s.t0 = now;
+    if (s.to) { s.from = {}; for (const k in s.to) s.from[k] = pose[k]; }
+    if (s.fn) s.fn();
+  }
   function tick(now) {
     const dt = Math.min(0.25, (now - (last || now)) / 1000); last = now;
     if (!hold && !tr.hidden) {
-      if (mode === "walk") {
-        x += dir * SPEED * dt;
-        if (x <= 0 || x >= max) { x = Math.max(0, Math.min(max, x)); dir = -dir; setMode("look", now); }
-        else if (now > until) setMode(Math.random() < 0.6 ? "peck" : "idle", now);
-      } else if (now > until) {
-        if (mode === "idle" && Math.random() < 0.3) dir = -dir; // sometimes turn around for no reason
-        setMode("walk", now);
+      let guard = 0;
+      while (guard++ < 40) {
+        if (!cur) { if (!Q.length) plan(); cur = Q.shift(); start(cur, now); }
+        if (cur.fn) { cur = null; continue; }
+        if (cur.walk !== undefined) {
+          const rem = Math.abs(cur.walk - x), stopV = Math.sqrt(2 * ACC * rem);
+          v = Math.min(v + ACC * dt, cur.v, stopV);
+          const step = Math.min(rem, v * dt); x += Math.sign(cur.walk - x) * step; phase = (phase + step / STRIDE) % 1;
+          x = Math.max(0, Math.min(max, x));
+          if (rem - step < .15 || v < .5 && rem < 1) { v = 0; cur = null; }
+          break;
+        }
+        const t = cur.dur ? Math.min(1, (now - cur.t0) / 1000 / cur.dur) : 1, e = E[cur.ease](t);
+        for (const k in cur.to) pose[k] = cur.from[k] + (cur.to[k] - cur.from[k]) * e;
+        if (t >= 1) { cur = null; continue; }
+        break;
       }
+      // legs, bounce and head-bob follow the distance actually travelled, faded in and out with speed
+      const target = cur && cur.walk !== undefined ? Math.min(1, v / 7) : 0;
+      walkAmt += (target - walkAmt) * Math.min(1, dt * 12);
+      if (walkAmt > .01) {
+        const [a1, u1] = legAt(phase), [a2, u2] = legAt((phase + .5) % 1), half = (phase * 2) % 1;
+        pose.l1 = a1 * walkAmt; pose.y1 = u1 * walkAmt; pose.l2 = a2 * walkAmt; pose.y2 = u2 * walkAmt;
+        const bob = Math.sin(half * Math.PI);
+        pose.by = -1.1 * bob * walkAmt; pose.br = -1.4 * bob * walkAmt;
+        // head holds still in space while the body moves under it, then darts forward
+        pose.hx = (half < .78 ? 1.2 - 3 * (half / .78) : -1.8 + 3 * E.out((half - .78) / .22)) * walkAmt;
+      }
+      breath = .35 * Math.sin(now / 1000 * 2 * Math.PI / 2.4) * (1 - walkAmt);
       draw();
     }
     requestAnimationFrame(tick);
   }
+  function settle() { Q = []; cur = null; v = 0; mood = "stand"; tw(.3, { ...NEUTRAL }, "io"); wait(.4, 1); }
+
   place(); addEventListener("resize", place); addEventListener("load", place);
   document.fonts && document.fonts.ready.then(place);
-  if (!still) { setMode("walk", performance.now()); requestAnimationFrame(tick); }
+  if (!still) requestAnimationFrame(tick);
   // stop when a mouse hovers so he's easy to catch
-  pet.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { hold = true; tr.classList.remove("walking"); } });
-  pet.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { hold = false; last = 0; setMode("idle", performance.now()); } });
+  pet.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") hold = true; });
+  pet.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { hold = false; last = 0; settle(); } });
   const SAYS = ["Bawk! ♥", "Cluck cluck!", "More pets!", "Cock-a-doodle-doo!"];
   let t, n = 0;
   pet.addEventListener("click", () => {
     const pr = pet.getBoundingClientRect(), base = tr.getBoundingClientRect(), cx = pr.left - base.left + pr.width / 2;
-    hold = true; tr.classList.remove("walking", "pecking", "looking");
+    hold = true; Object.assign(pose, NEUTRAL); breath = 0; draw();
     tr.classList.remove("petted"); void tr.offsetWidth; tr.classList.add("petted");
     for (let i = 0; i < 3; i++) {
       const h = document.createElement("span"); h.className = "heart"; h.textContent = "♥";
@@ -171,7 +320,7 @@ function rooster() {
     }
     const bb = document.createElement("span"); bb.className = "bawk"; bb.textContent = SAYS[n++ % SAYS.length]; bb.style.left = cx + "px";
     tr.append(bb); setTimeout(() => bb.remove(), 1500);
-    clearTimeout(t); t = setTimeout(() => { tr.classList.remove("petted"); hold = pet.matches(":hover"); last = 0; setMode("idle", performance.now()); }, 1600);
+    clearTimeout(t); t = setTimeout(() => { tr.classList.remove("petted"); hold = pet.matches(":hover"); last = 0; settle(); }, 1600);
   });
 }
 

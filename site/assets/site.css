@@ -251,6 +251,15 @@ footer .legal{border-top:1px solid #374151;margin-top:var(--s5);padding-top:var(
 footer .legal a{display:inline;min-height:0;text-decoration:underline}
 .hero img{object-position:62% 35%}
 @media(min-width:700px){.hero img{aspect-ratio:auto;height:min(68vh,560px)}}
+/* Phones: a cropped banner, not a full-screen poster; copy and buttons centred */
+@media(max-width:699px){
+.hero img{aspect-ratio:auto;height:clamp(320px,44svh,360px);object-position:60% 28%}
+.hero .in{justify-content:center;align-items:center;text-align:center;padding:var(--s5) var(--s4);background:linear-gradient(180deg,rgba(11,37,48,.15),rgba(11,37,48,.45))}
+.hero h1{max-width:13ch;margin-inline:auto;font-size:clamp(28px,8vw,34px);margin-bottom:var(--s2)}
+.hero p{font-size:16px;line-height:1.45;max-width:30ch;margin:0 auto var(--s4)}
+.hero .ctas{justify-content:center;width:100%;flex-wrap:nowrap;gap:var(--s2)}
+.hero .ctas .btn{flex:1 1 0;max-width:170px;padding-inline:var(--s2);white-space:nowrap}
+}
 .sec-h a{display:inline-flex;align-items:center;min-height:44px}
 .card h3 a{display:block;padding:4px 0}
 .preview a{display:inline-block;padding:4px 0}
@@ -264,35 +273,21 @@ footer p{margin-bottom:var(--s2)}
 @media(min-width:800px){footer .cols{grid-template-columns:2fr 1fr 1fr 1fr 1fr}footer .cols>div:first-child{grid-column:auto}}
 
 /* Walking rooster: lives in the empty strip between the logo/nav and the icons; tap or click to pet.
-   Position, direction, pauses and pecks are driven by JS; CSS only animates the body parts. */
+   Every movement is posed from JS (site.js rooster()); CSS only handles the turn-around and petting. */
 .hdr .wrap{position:relative;z-index:1}
 .rooster-track{position:absolute;bottom:2px;height:44px;left:0;width:0;z-index:2;pointer-events:none}
 .rooster-track[hidden]{display:none}
 .rw{position:absolute;left:0;bottom:0;width:44px;height:44px;will-change:transform}
 .pet{pointer-events:auto;width:44px;height:44px;padding:2px;border:0;background:none;cursor:pointer;border-radius:50%;-webkit-tap-highlight-color:transparent;display:block}
 .pet:focus-visible{outline:3px solid var(--teal-bright)}
-.rs{display:block;width:40px;height:40px;transition:transform .22s ease-in-out}
+.rs{display:block;width:40px;height:40px;transition:transform .38s cubic-bezier(.4,0,.2,1)}
 .rs .leg1,.rs .leg2,.rs .hb,.rs .head,.rs .bod{transform-box:view-box}
 .rs .leg1{transform-origin:19px 28px}
 .rs .leg2{transform-origin:24px 28px}
 .rs .head{transform-origin:26px 19px}
 .rs .bod{transform-origin:21px 30px}
-/* walking: stance foot sweeps back under the body, swing foot lifts and reaches forward */
-.walking .rs .leg1,.walking .rs .leg2{animation:hr-leg .36s linear infinite}
-.walking .rs .leg2{animation-delay:-.18s}
-.walking .rs .bod{animation:hr-bounce .18s ease-in-out infinite}
-.walking .rs .hb{animation:hr-headbob .18s linear infinite}
-.pecking .rs .head{animation:hr-peck .55s ease-in-out 2}
-.pecking .rs .bod{animation:hr-lean .55s ease-in-out 2}
-.looking .rs .head{animation:hr-look 1.2s ease-in-out 1}
 .petted .pet{animation:hr-hop .5s ease-out 2}
 .petted .rs .head{animation:hr-nuzzle .6s ease-in-out 2}
-@keyframes hr-leg{0%{transform:rotate(-20deg)}60%{transform:rotate(18deg)}78%{transform:translateY(-3px) rotate(2deg)}100%{transform:rotate(-20deg)}}
-@keyframes hr-bounce{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.2px) rotate(-1.5deg)}}
-@keyframes hr-headbob{0%{transform:translateX(1.2px)}80%{transform:translateX(-1.8px)}100%{transform:translateX(1.2px)}}
-@keyframes hr-peck{0%,100%{transform:rotate(0)}45%,60%{transform:translate(1px,4px) rotate(48deg)}}
-@keyframes hr-lean{0%,100%{transform:rotate(0)}50%{transform:rotate(8deg)}}
-@keyframes hr-look{0%,100%{transform:rotate(0)}30%{transform:rotate(-12deg)}65%{transform:rotate(6deg)}}
 @keyframes hr-hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-7px)}}
 @keyframes hr-nuzzle{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
 .heart{position:absolute;z-index:2;bottom:30px;font-size:16px;text-shadow:0 0 2px #fff;line-height:1;color:#E11D2E;pointer-events:none;animation:hr-heart 1.1s ease-out forwards}

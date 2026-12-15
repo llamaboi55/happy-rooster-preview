@@ -281,8 +281,8 @@ footer p{margin-bottom:var(--s2)}
 .rooster-track:hover .rs *,.rooster-track.petted .rs .leg1,.rooster-track.petted .rs .leg2,.rooster-track.petted .rs .bod{animation-play-state:paused}
 .rooster-track.petted .pet{animation:hr-hop .5s ease-out 2}
 .rooster-track.petted .rs .head{animation:hr-nuzzle .6s ease-in-out 2}
-.heart{position:absolute;bottom:34px;font-size:15px;line-height:1;color:#E11D2E;pointer-events:none;animation:hr-heart 1.1s ease-out forwards}
-.bawk{position:absolute;bottom:42px;transform:translateX(-50%);background:#fff;color:var(--ink);font:700 12px/1 var(--head);padding:5px 8px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.18);white-space:nowrap;pointer-events:none;animation:hr-bawk 1.4s ease-out forwards}
+.heart{position:absolute;z-index:2;bottom:30px;font-size:16px;text-shadow:0 0 2px #fff;line-height:1;color:#E11D2E;pointer-events:none;animation:hr-heart 1.1s ease-out forwards}
+.bawk{position:absolute;z-index:1;bottom:46px;transform:translateX(-50%);background:#fff;color:var(--ink);font:700 12px/1 var(--head);padding:5px 8px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.18);white-space:nowrap;pointer-events:none;animation:hr-bawk 1.4s ease-out forwards}
 @keyframes hr-walk{from{transform:translateX(0)}to{transform:translateX(calc(100cqw - 44px))}}
 @keyframes hr-face{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}100%{transform:scaleX(-1)}}
 @keyframes hr-step{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}

@@ -1,0 +1,270 @@
+/* Happy Rooster preview — all pages. Data is a read-only snapshot of the live store. */
+(() => {
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = c => "$" + (c / 100).toFixed(2);
+const FREE_SHIP = 12500;
+const MENU = [
+  ["womens-apparel","Women"],["mens-apparel","Men"],["kids-apparel","Kids"],["hats","Hats"],
+  ["robert-j-clancey-hawaiian-wear","Hawaiian"],["resort-wear","Resort"],["misc-gifts","Gifts"],["combo-caps-t-shirt","Combo deals"]];
+const BLURB = {
+  "womens-apparel":"Soft tees, tanks, dri-fit and sweatshirts with island designs.",
+  "mens-apparel":"Tees, polos, tanks and sweatshirts made for Key West days and nights.",
+  "kids-apparel":"Tees, dresses, sweatshirts and hats for the little roosters.",
+  "hats":"Trucker caps, snapbacks and dad hats with Key West patches.",
+  "robert-j-clancey-hawaiian-wear":"Robert J. Clancey Hawaiian shirts and dresses for the whole family.",
+  "resort-wear":"Easy, breezy resort pieces for vacation and beyond.",
+  "misc-gifts":"Metal roosters, drinkware, beach signs, ornaments and flags to take the island home.",
+  "combo-caps-t-shirt":"Bundle a cap and a tee and save."};
+
+let DB = null;
+async function data() {
+  if (DB) return DB;
+  const [p, c] = await Promise.all([fetch("data/products.json").then(r => r.json()), fetch("data/categories.json").then(r => r.json())]);
+  const bySlug = Object.fromEntries(c.map(x => [x.slug, x]));
+  const byId = Object.fromEntries(c.map(x => [x.id, x]));
+  const kids = id => c.filter(x => x.parent === id);
+  const tree = id => [id, ...kids(id).flatMap(k => tree(k.id))];
+  const inCat = slug => { const cat = bySlug[slug]; if (!cat) return []; const ids = new Set(tree(cat.id)); return p.filter(x => x.cats.some(i => ids.has(i))); };
+  return DB = {p, c, bySlug, byId, kids, inCat, prod: Object.fromEntries(p.map(x => [x.slug, x])), pid: Object.fromEntries(p.map(x => [x.id, x]))};
+}
+
+/* ---------- images ---------- */
+function img(p, i = 0, eager = false, sizes = "(min-width:1000px) 25vw, 50vw") {
+  const im = p.imgs[i];
+  if (!im) return `<div style="aspect-ratio:1;background:#F3F4F6"></div>`;
+  const alt = esc(im.alt || p.name);
+  return `<img src="${im.b}-400.webp" srcset="${im.b}-400.webp 400w, ${im.b}-800.webp 800w" sizes="${sizes}" width="400" height="400" alt="${alt}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+}
+function priceHtml(p) {
+  if (p.min && p.max && p.min !== p.max) return `${money(p.min)} – ${money(p.max)}`;
+  if (p.sale && p.reg > p.price) return `<span class="sale">${money(p.price)}</span><span class="price-old">${money(p.reg)}</span>`;
+  return money(p.price || p.min || 0);
+}
+function card(p, eager) {
+  const url = `product.html?p=${encodeURIComponent(p.slug)}`;
+  const btn = !p.stock ? `<button class="btn sec sm block" disabled>Sold out</button>`
+    : p.opts ? `<a class="btn sec sm block" href="${url}">Choose options</a>`
+    : `<button class="btn sm block" data-add="${p.id}">Add to cart</button>`;
+  return `<article class="card">${p.sale ? '<span class="tag">Sale</span>' : ""}
+    <a class="ph" href="${url}" tabindex="-1" aria-hidden="true">${img(p, 0, eager)}</a>
+    <h3><a href="${url}">${esc(p.name)}</a></h3><div class="pr">${priceHtml(p)}</div>${btn}</article>`;
+}
+
+/* ---------- cart (preview only, stored in this browser) ---------- */
+const cart = {
+  get() { try { return JSON.parse(localStorage.getItem("hr_cart")) || []; } catch { return []; } },
+  set(v) { try { localStorage.setItem("hr_cart", JSON.stringify(v)); } catch {} badge(); },
+  add(id, qty = 1, opts = {}) {
+    const k = id + "|" + JSON.stringify(opts); const v = cart.get(); const l = v.find(x => x.k === k);
+    l ? l.qty += qty : v.push({k, id, qty, opts}); cart.set(v);
+  },
+  count() { return cart.get().reduce((a, x) => a + x.qty, 0); }
+};
+function badge() { $$(".badge").forEach(b => b.textContent = cart.count() || ""); }
+let toastT;
+function toast(msg) {
+  let t = $(".toast");
+  if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.innerHTML = `${esc(msg)} <a href="cart.html">View cart</a>`;
+  t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 3000);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-add]"); if (!b) return;
+  const {pid} = await data(); const p = pid[b.dataset.add]; cart.add(p.id); toast(`Added: ${p.name}`);
+});
+
+/* ---------- header behaviour ---------- */
+function header() {
+  badge();
+  const sb = $(".searchbar");
+  $(".search-btn")?.addEventListener("click", () => { sb.classList.toggle("open"); if (sb.classList.contains("open")) $("input", sb).focus(); });
+  const dr = $(".drawer");
+  const close = () => { dr.classList.remove("open"); document.body.style.overflow = ""; };
+  $(".menu-btn")?.addEventListener("click", async () => {
+    dr.classList.add("open"); document.body.style.overflow = "hidden";
+    const {bySlug, kids} = await data();
+    $(".drawer .cats").innerHTML = MENU.filter(([s]) => bySlug[s]).map(([s, n]) =>
+      `<a href="shop.html?c=${s}"><b>${n}</b></a><div class="sub">${kids(bySlug[s].id).map(k => `<a href="shop.html?c=${k.slug}">${esc(k.name)}</a>`).join("")}</div>`).join("");
+    $(".drawer .close").focus();
+  });
+  dr?.addEventListener("click", e => { if (e.target.matches(".scrim,.close,.close *")) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+}
+
+/* ---------- pages ---------- */
+const P = {};
+P.home = async () => {
+  const d = await data();
+  const tiles = [["womens-apparel","Women"],["mens-apparel","Men"],["kids-apparel","Kids"],["hats","Hats"],["robert-j-clancey-hawaiian-wear","Hawaiian"],["misc-gifts","Gifts & more"]]
+    .filter(([s]) => d.bySlug[s]).map(([s, n]) => { const p = d.inCat(s).find(x => x.imgs.length); return `<a class="tile" href="shop.html?c=${s}">${p ? img(p, 0, false, "(min-width:900px) 33vw, 50vw") : ""}<span>${n}</span></a>`; }).join("");
+  $("#tiles").innerHTML = tiles;
+  const best = d.inCat("best-selling"); const bs = (best.length ? best : d.p).filter(x => x.imgs.length).slice(0, 12);
+  $("#best").innerHTML = bs.map(p => card(p)).join("");
+  $("#new").innerHTML = [...d.p].filter(x => x.imgs.length && x.stock).sort((a, b) => b.id - a.id).slice(0, 8).map(p => card(p)).join("");
+  const sv = [["roosters","Metal roosters"],["bottle-openers","Bottle openers"],["christmas-ornaments","Ornaments"],["drinkware","Drinkware"],["beach-signs","Beach signs"],["flags","Flags"]];
+  $("#souv").innerHTML = sv.filter(([s]) => d.bySlug[s]).map(([s, n]) => `<a class="chip" href="shop.html?c=${s}">${n}</a>`).join("");
+};
+
+P.shop = async () => {
+  const d = await data(); const q = new URLSearchParams(location.search);
+  const slug = q.get("c"), term = (q.get("q") || "").trim().toLowerCase();
+  const cat = d.bySlug[slug];
+  let list, title, crumbs = `<a href="index.html">Home</a> / <a href="shop.html">Shop</a>`;
+  if (term) { list = d.p.filter(p => (p.name + " " + p.orig + " " + p.short).toLowerCase().includes(term)); title = `Results for “${esc(q.get("q"))}”`; }
+  else if (cat) {
+    list = d.inCat(slug); title = esc(cat.name);
+    const parent = d.byId[cat.parent]; if (parent) crumbs += ` / <a href="shop.html?c=${parent.slug}">${esc(parent.name)}</a>`;
+    crumbs += ` / <span aria-current="page">${title}</span>`;
+    const sub = d.kids(cat.id).filter(k => k.count);
+    const sibs = !sub.length && parent ? d.kids(parent.id).filter(k => k.count) : [];
+    $("#chips").innerHTML = (sub.length ? sub : sibs).map(k => `<a class="chip ${k.slug === slug ? "on" : ""}" href="shop.html?c=${k.slug}">${esc(k.name)}</a>`).join("");
+    const top = parent ? (d.byId[parent.parent] ? d.byId[parent.parent].slug : parent.slug) : slug;
+    $("#blurb").textContent = BLURB[slug] || BLURB[top] || "";
+  } else { list = d.p; title = "Shop all"; }
+  document.title = (term ? "Search" : (cat ? cat.name : "Shop all")) + " – Happy Rooster Key West";
+  $("#title").innerHTML = title; $("#crumbs").innerHTML = crumbs;
+
+  // filters from the products in view
+  const vals = re => [...new Set(list.flatMap(p => p.attrs.filter(a => re.test(a.name)).flatMap(a => a.terms)))];
+  const ORDER = ["XS","S","Small","M","Medium","L","Large","XL","X-Large","2XL","2X-Large","XXL","3XL","3X-Large"];
+  const sizes = vals(/size/i).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+  const colors = vals(/colou?r/i).sort();
+  const PR = [["Under $30",0,3000],["$30 – $50",3000,5000],["$50 – $80",5000,8000],["$80+",8000,1e9]];
+  const st = {size: new Set(), color: new Set(), price: null, sort: "feat", shown: 24};
+  const fs = (name, key, opts) => opts.length ? `<fieldset><legend>${name}</legend><div class="opts">${opts.map(o => `<button type="button" class="chip" aria-pressed="false" data-f="${key}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div></fieldset>` : "";
+  $("#filters").innerHTML = fs("Size", "size", sizes) + fs("Color", "color", colors) +
+    `<fieldset><legend>Price</legend><div class="opts">${PR.map((r, i) => `<button type="button" class="chip" aria-pressed="false" data-f="price" data-v="${i}">${r[0]}</button>`).join("")}</div></fieldset>
+     <button type="button" class="btn sec sm" id="clear">Clear filters</button>`;
+  const has = (p, re, set) => !set.size || p.attrs.some(a => re.test(a.name) && a.terms.some(t => set.has(t)));
+  const lo = p => p.min || p.price;
+  function render() {
+    let v = list.filter(p => has(p, /size/i, st.size) && has(p, /colou?r/i, st.color) && (st.price === null || (lo(p) >= PR[st.price][1] && lo(p) < PR[st.price][2])));
+    if (st.sort === "new") v = [...v].sort((a, b) => b.id - a.id);
+    if (st.sort === "lo") v = [...v].sort((a, b) => lo(a) - lo(b));
+    if (st.sort === "hi") v = [...v].sort((a, b) => lo(b) - lo(a));
+    v = [...v.filter(p => p.stock), ...v.filter(p => !p.stock)];
+    const n = st.size.size + st.color.size + (st.price !== null);
+    $("#ftoggle").textContent = n ? `Filter (${n})` : "Filter";
+    $("#count").textContent = `${v.length} item${v.length === 1 ? "" : "s"}`;
+    $("#grid").innerHTML = v.length ? v.slice(0, st.shown).map((p, i) => card(p, i < 2)).join("") : "";
+    $("#empty").hidden = !!v.length;
+    $("#more").hidden = v.length <= st.shown;
+  }
+  $("#filters").addEventListener("click", e => {
+    const b = e.target.closest("[data-f]");
+    if (e.target.id === "clear") { st.size.clear(); st.color.clear(); st.price = null; $$("[data-f]").forEach(x => x.setAttribute("aria-pressed", "false")); }
+    else if (b) {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      if (b.dataset.f === "price") { $$('[data-f="price"]').forEach(x => x.setAttribute("aria-pressed", "false")); st.price = on ? +b.dataset.v : null; }
+      else on ? st[b.dataset.f].add(b.dataset.v) : st[b.dataset.f].delete(b.dataset.v);
+      b.setAttribute("aria-pressed", on);
+    } else return;
+    st.shown = 24; render();
+  });
+  $("#ftoggle").addEventListener("click", e => { const f = $("#filters"); f.classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", f.classList.contains("open")); });
+  $("#sort").addEventListener("change", e => { st.sort = e.target.value; render(); });
+  $("#more button").addEventListener("click", () => { st.shown += 24; render(); });
+  render();
+};
+
+P.product = async () => {
+  const d = await data(); const p = d.prod[new URLSearchParams(location.search).get("p")];
+  if (!p) { $("#pdp").innerHTML = `<div class="empty"><h1>Product not found</h1><p><a href="shop.html">Browse the shop</a></p></div>`; return; }
+  document.title = `${p.name} – Happy Rooster Key West`;
+  const cat = p.cats.map(i => d.byId[i]).find(c => c && !["best-selling"].includes(c.slug));
+  const parent = cat && d.byId[cat.parent];
+  $("#crumbs").innerHTML = `<a href="index.html">Home</a> / ${parent ? `<a href="shop.html?c=${parent.slug}">${esc(parent.name)}</a> / ` : ""}${cat ? `<a href="shop.html?c=${cat.slug}">${esc(cat.name)}</a>` : ""}`;
+  const opts = p.attrs.filter(a => a.var || a.terms.length > 1);
+  const apparel = p.cats.some(i => { let c = d.byId[i]; while (c) { if (/apparel|hawaiian|resort/.test(c.slug)) return true; c = d.byId[c.parent]; } return false; });
+  const stock = !p.stock ? `<div class="stock low">Sold out</div>` : p.low ? `<div class="stock low">Only ${p.low} left</div>` : `<div class="stock in">In stock · ships from Key West</div>`;
+  $("#pdp").innerHTML = `
+  <div><div class="gallery" id="gal" tabindex="0" aria-label="Product photos">${p.imgs.map((_, i) => img(p, i, i === 0, "(min-width:900px) 55vw, 100vw").replace('width="400" height="400"', 'width="800" height="800"')).join("") || img(p)}</div>
+    ${p.imgs.length > 1 ? `<div class="thumbs">${p.imgs.map((im, i) => `<button type="button" aria-label="Photo ${i + 1}" aria-current="${i === 0}" data-i="${i}"><img src="${im.b}-400.webp" alt="" loading="lazy" width="64" height="64"></button>`).join("")}</div>` : ""}</div>
+  <div>
+    <h1>${esc(p.name)}</h1>
+    <div class="price" id="price">${priceHtml(p)}</div>${stock}
+    ${p.short ? `<p>${esc(p.short)}</p>` : ""}
+    ${opts.map(a => `<div class="opt" data-attr="${esc(a.name)}"><div class="lab"><span>${esc(a.name)}: <span class="chosen" style="font-weight:400">choose</span></span>
+      ${/size/i.test(a.name) && apparel ? `<button type="button" id="sg">Size guide</button>` : ""}</div>
+      <div class="pills">${a.terms.map(t => `<button type="button" class="pill" aria-pressed="false" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>`).join("")}
+    <div class="err" id="err" role="alert"></div>
+    <div class="buy"><div class="qty"><button type="button" aria-label="Decrease quantity" id="qm">−</button><input id="qty" type="number" inputmode="numeric" value="1" min="1" aria-label="Quantity"><button type="button" aria-label="Increase quantity" id="qp">+</button></div>
+      <button class="btn" id="add" ${p.stock ? "" : "disabled"}>${p.stock ? "Add to cart" : "Sold out"}</button></div>
+    <div class="pay">Secure checkout: <span>Visa</span><span>Mastercard</span><span>Amex</span><span>Discover</span><span>Apple Pay</span><span>Google Pay</span></div>
+    <details open><summary>Details</summary><div>${p.desc ? `<p>${esc(p.desc)}</p>` : ""}<p><span class="owner">[OWNER: add fabric, fit, weight and care instructions]</span></p></div></details>
+    <details><summary>Shipping</summary><div><p>Free 2-day shipping on orders of $125+ with code HRFREESHIPPING. Other orders ship <span class="owner">[OWNER: carrier, cost and handling time]</span>. <a href="shipping.html">Shipping policy</a></p></div></details>
+    <details><summary>Returns &amp; exchanges</summary><div><p><span class="owner">[OWNER: return window and conditions]</span>. <a href="returns.html">Returns policy</a></p></div></details>
+  </div>`;
+  // gallery thumbs
+  const gal = $("#gal");
+  $$(".thumbs button").forEach(b => b.addEventListener("click", () => { gal.scrollTo({left: gal.clientWidth * b.dataset.i, behavior: "smooth"}); }));
+  gal.addEventListener("scroll", () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); $$(".thumbs button").forEach(b => b.setAttribute("aria-current", b.dataset.i == i)); }, {passive: true});
+  // options
+  const chosen = {};
+  $$(".opt").forEach(o => o.addEventListener("click", e => {
+    const b = e.target.closest(".pill"); if (!b) return;
+    $$(".pill", o).forEach(x => x.setAttribute("aria-pressed", x === b)); chosen[o.dataset.attr] = b.dataset.v;
+    $(".chosen", o).textContent = b.dataset.v; $("#err").textContent = ""; syncSticky();
+  }));
+  $("#sg")?.addEventListener("click", () => $("#sizeguide").showModal());
+  const qty = $("#qty");
+  $("#qm").onclick = () => qty.value = Math.max(1, +qty.value - 1);
+  $("#qp").onclick = () => qty.value = +qty.value + 1;
+  function add() {
+    const missing = opts.filter(a => !chosen[a.name]).map(a => a.name.toLowerCase());
+    if (missing.length) { $("#err").textContent = `Please choose a ${missing.join(" and ")}.`; $(".opt").scrollIntoView({behavior: "smooth", block: "center"}); return; }
+    cart.add(p.id, Math.max(1, +qty.value || 1), chosen); toast(`Added: ${p.name}`);
+  }
+  $("#add").addEventListener("click", add);
+  // sticky add-to-cart on mobile
+  const sb = $("#sticky");
+  sb.innerHTML = `<div class="t"><b>${priceHtml(p).replace(/<[^>]+>/g, " ")}</b><span>${esc(p.name)}</span></div><button class="btn" ${p.stock ? "" : "disabled"}>${p.stock ? "Add to cart" : "Sold out"}</button>`;
+  $("button", sb).addEventListener("click", add);
+  function syncSticky() { const sel = Object.values(chosen).join(" · "); $(".t span", sb).textContent = sel || p.name; }
+  new IntersectionObserver(([en]) => sb.classList.toggle("show", !en.isIntersecting && en.boundingClientRect.top < 0)).observe($("#add"));
+  // related
+  const rel = cat ? d.inCat(cat.slug).filter(x => x.id !== p.id && x.imgs.length && x.stock).slice(0, 8) : [];
+  $("#related").innerHTML = rel.map(x => card(x)).join("");
+  $("#relsec").hidden = !rel.length;
+};
+
+P.cart = async () => {
+  const d = await data();
+  function render() {
+    const v = cart.get().filter(l => d.pid[l.id]);
+    if (!v.length) { $("#cart").innerHTML = `<div class="empty"><p>Your cart is empty.</p><a class="btn" href="shop.html">Start shopping</a></div>`; return; }
+    const unit = p => p.price || p.min || 0;
+    const sub = v.reduce((a, l) => a + unit(d.pid[l.id]) * l.qty, 0);
+    const left = FREE_SHIP - sub;
+    $("#cart").innerHTML = v.map(l => { const p = d.pid[l.id]; return `<div class="line">
+      <a href="product.html?p=${p.slug}">${img(p, 0, false, "80px")}</a>
+      <div><a href="product.html?p=${p.slug}" style="color:inherit;font-weight:500">${esc(p.name)}</a>
+        <div class="meta">${Object.entries(l.opts).map(([k, x]) => `${esc(k)}: ${esc(x)}`).join(" · ")}</div>
+        <div class="qty" style="margin-top:8px;width:max-content"><button type="button" aria-label="Decrease" data-q="-1" data-k='${esc(l.k)}'>−</button><input value="${l.qty}" aria-label="Quantity" readonly><button type="button" aria-label="Increase" data-q="1" data-k='${esc(l.k)}'>+</button></div>
+        <button class="rm" data-rm='${esc(l.k)}'>Remove</button></div>
+      <b>${money(unit(p) * l.qty)}</b></div>`; }).join("") + `
+      <div class="ship-bar">${left > 0 ? `You're <b>${money(left)}</b> away from <b>free 2-day shipping</b>.` : `🎉 You qualify for <b>free 2-day shipping</b> — use code <b>HRFREESHIPPING</b> at checkout.`}
+        <div class="bar"><i style="width:${Math.min(100, sub / FREE_SHIP * 100)}%"></i></div></div>
+      <div class="sum"><span>Subtotal</span><span>${money(sub)}</span></div>
+      <p class="note">Shipping and tax are shown before you pay. Guest checkout — no account needed.</p>
+      <button class="btn block" disabled>Checkout (disabled in preview)</button>
+      <p class="note" style="margin-top:12px">This is a design preview. To buy, visit <a href="https://happyroosterkeywest.com/shop/">happyroosterkeywest.com</a>.</p>`;
+  }
+  $("#cart").addEventListener("click", e => {
+    const q = e.target.closest("[data-q]"), r = e.target.closest("[data-rm]"); if (!q && !r) return;
+    const v = cart.get(); const k = (q || r).dataset.q ? q.dataset.k : r.dataset.rm; const l = v.find(x => x.k === k);
+    if (r) v.splice(v.indexOf(l), 1); else { l.qty += +q.dataset.q; if (l.qty < 1) v.splice(v.indexOf(l), 1); }
+    cart.set(v); render();
+  });
+  render();
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  header();
+  $$("form.signup-form").forEach(f => f.addEventListener("submit", e => { e.preventDefault(); f.innerHTML = "<p><b>Thanks!</b> (Preview only — nothing was saved.)</p>"; }));
+  const page = document.body.dataset.page;
+  if (P[page]) P[page]().catch(err => console.error(err));
+});
+})();

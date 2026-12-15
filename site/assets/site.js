@@ -129,8 +129,8 @@ function rooster() {
     const nav = $(".hdr nav"), nr = nav && nav.offsetParent ? nav.getBoundingClientRect() : null;
     const icons = $(".hdr .icons").getBoundingClientRect();
     const left = Math.max(logo.right, nr ? nr.right : 0) + 8 - h.left, w = icons.left - 8 - h.left - left;
-    tr.hidden = w < 80; tr.style.left = left + "px"; tr.style.width = Math.max(0, w) + "px";
-    max = Math.max(0, w - 52);
+    tr.hidden = w < 64; tr.style.left = left + "px"; tr.style.width = Math.max(0, w) + "px";
+    max = Math.max(0, w - 60);
     if (!placed) { x = still ? max / 2 : rnd(0, max); placed = true; }
     x = Math.min(x, max); draw();
   }
@@ -502,6 +502,7 @@ function rooster() {
       breath = .35 * Math.sin(now / 1000 * 2 * Math.PI / 2.4) * (1 - walkAmt);
       draw(); moveLoot(now);
       if (eyeOnAt && (now - eyeOnAt > 1600 || x < max - 4)) showEye(false); // the eye only shows while his head is at the lens
+      if (!over && hdr.classList.contains("peekon")) hdr.classList.remove("peekon");     // icons never stay layered over him
     } catch (err) { Q = []; cur = null; v = 0; mood = "stand"; showEye(false); dropLoot(); over = 0; hdr.classList.remove("peekon"); x = Math.min(x, max); } // recover instead of freezing
   }
   function settle(happy) {
@@ -521,22 +522,27 @@ function rooster() {
   pet.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { mouseOver = false; if (!petting) { hold = false; settle(); } } });
   const SAYS = ["Bawk! ♥", "Cluck cluck!", "More pets!", "CROW"];
   let t, n = 0;
-  pet.addEventListener("click", () => {
-
-    if (!still && SAYS[n % SAYS.length] === "CROW") { // every 4th pet: a proper crow, with sound
-      n++; clearTimeout(t); tr.classList.remove("petted"); petting = false; hold = false;
-      Q = []; cur = null; v = 0; mood = "crow"; lastCrow = performance.now(); showEye(false); dropLoot();
-      tw(.15, { ...NEUTRAL }, "out"); crow(true); act(() => { hold = mouseOver; });
-      return;
-    }
+  function hearts() {
     const pr = pet.getBoundingClientRect(), base = tr.getBoundingClientRect(), cx = pr.left - base.left + pr.width / 2;
-    hold = true; petting = true; showEye(false); dropLoot(); over = 0; hdr.classList.remove("peekon"); x = Math.min(x, max); Object.assign(pose, NEUTRAL); breath = 0; draw();
-    tr.classList.remove("petted"); void tr.offsetWidth; tr.classList.add("petted");
     for (let i = 0; i < 3; i++) {
       const h = document.createElement("span"); h.className = "heart"; h.textContent = "♥";
       h.style.left = (cx - 7 + (i - 1) * 10) + "px"; h.style.setProperty("--dx", ((i - 1) * 8) + "px"); h.style.animationDelay = i * 0.12 + "s";
       tr.append(h); setTimeout(() => h.remove(), 1500);
     }
+    return cx;
+  }
+  pet.addEventListener("click", () => {
+
+    if (!still && SAYS[n % SAYS.length] === "CROW") { // every 4th pet: a proper crow, with sound
+      n++; clearTimeout(t); tr.classList.remove("petted"); petting = false; hold = false;
+      Q = []; cur = null; v = 0; mood = "crow"; lastCrow = performance.now(); showEye(false); dropLoot();
+      over = 0; hdr.classList.remove("peekon"); x = Math.min(x, max); hearts();
+      tw(.15, { ...NEUTRAL }, "out"); crow(true); act(() => { hold = mouseOver; });
+      return;
+    }
+    hold = true; petting = true; showEye(false); dropLoot(); over = 0; hdr.classList.remove("peekon"); x = Math.min(x, max); Object.assign(pose, NEUTRAL); breath = 0; draw();
+    tr.classList.remove("petted"); void tr.offsetWidth; tr.classList.add("petted");
+    const cx = hearts();
     const bb = document.createElement("span"); bb.className = "bawk"; bb.textContent = SAYS[n++ % SAYS.length]; bb.style.left = cx + "px";
     tr.append(bb); setTimeout(() => bb.remove(), 1500);
     clearTimeout(t); t = setTimeout(() => { tr.classList.remove("petted"); petting = false; hold = mouseOver; settle(true); }, 1600);

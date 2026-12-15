@@ -111,6 +111,40 @@ function meta(title, desc) {
 }
 function ld(obj) { const sc = document.createElement("script"); sc.type = "application/ld+json"; sc.textContent = JSON.stringify(obj); document.head.append(sc); }
 
+/* ---------- walking rooster ---------- */
+function rooster() {
+  const tr = $(".rooster-track"); if (!tr) return;
+  const hdr = $(".hdr");
+  function place() {
+    const h = hdr.getBoundingClientRect();
+    const logo = $(".hdr .logo").getBoundingClientRect();
+    const nav = $(".hdr nav"); const nr = nav && nav.offsetParent ? nav.getBoundingClientRect() : null;
+    const icons = $(".hdr .icons").getBoundingClientRect();
+    const left = Math.max(logo.right, nr ? nr.right : 0) + 8 - h.left;
+    const right = icons.left - 8 - h.left;
+    const w = right - left;
+    tr.hidden = w < 70;
+    tr.style.left = left + "px"; tr.style.width = Math.max(0, w) + "px";
+  }
+  place(); addEventListener("resize", place); addEventListener("load", place);
+  document.fonts && document.fonts.ready.then(place);
+  const SAYS = ["Bawk! ♥", "Cluck cluck!", "More pets!", "Cock-a-doodle-doo!"];
+  let t, n = 0;
+  $(".pet", tr).addEventListener("click", () => {
+    const pr = $(".pet", tr).getBoundingClientRect(), base = tr.getBoundingClientRect();
+    const x = pr.left - base.left + pr.width / 2;
+    tr.classList.remove("petted"); void tr.offsetWidth; tr.classList.add("petted");
+    for (let i = 0; i < 3; i++) {
+      const hEl = document.createElement("span"); hEl.className = "heart"; hEl.textContent = "♥";
+      hEl.style.left = (x - 7 + (i - 1) * 10) + "px"; hEl.style.setProperty("--dx", ((i - 1) * 8) + "px"); hEl.style.animationDelay = i * 0.12 + "s";
+      tr.append(hEl); setTimeout(() => hEl.remove(), 1500);
+    }
+    const b = document.createElement("span"); b.className = "bawk"; b.textContent = SAYS[n++ % SAYS.length]; b.style.left = x + "px";
+    tr.append(b); setTimeout(() => b.remove(), 1500);
+    clearTimeout(t); t = setTimeout(() => tr.classList.remove("petted"), 1600);
+  });
+}
+
 /* ---------- pages ---------- */
 const P = {};
 P.home = async () => {
@@ -290,6 +324,7 @@ P.cart = async () => {
 
 document.addEventListener("DOMContentLoaded", () => {
   header();
+  rooster();
   $$("form.signup-form").forEach(f => f.addEventListener("submit", e => { e.preventDefault(); f.innerHTML = "<p><b>Thanks!</b> (Preview only — nothing was saved.)</p>"; }));
   const page = document.body.dataset.page;
   if (P[page]) P[page]().catch(err => console.error(err));

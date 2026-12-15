@@ -55,7 +55,7 @@ p{margin:0 0 var(--s4)}
 /* Header: logo, menu, search, cart — all visible on mobile */
 .hdr{background:var(--cream);position:sticky;top:0;z-index:20;border-bottom:1px solid #E9DFA0}
 .hdr .wrap{display:flex;align-items:center;gap:var(--s2);min-height:64px}
-.logo img{height:48px;width:auto}
+.logo img{height:56px;width:auto}
 .hdr nav{display:none;margin-left:var(--s5);gap:var(--s5)}
 .hdr nav a{font:600 15px var(--head);color:var(--ink);text-decoration:none}
 .hdr nav a:hover{color:var(--teal)}
@@ -67,7 +67,7 @@ p{margin:0 0 var(--s4)}
 .badge{position:absolute;top:4px;right:2px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;
   font:700 11px/18px var(--head);text-align:center;padding:0 4px}
 .badge:empty{display:none}
-@media(min-width:900px){.hdr nav{display:flex}.menu-btn{display:none}.logo img{height:56px}}
+@media(min-width:900px){.hdr nav{display:flex}.menu-btn{display:none}.logo img{height:64px}}
 .searchbar{display:none;background:var(--cream);padding:0 var(--s4) var(--s3)}
 .searchbar.open{display:block}
 .searchbar form{max-width:var(--max);margin:0 auto;display:flex;gap:8px}
@@ -241,3 +241,5 @@ footer .cols{display:grid;gap:var(--s5)}
 @media(min-width:800px){footer .cols{grid-template-columns:2fr 1fr 1fr 1fr}}
 footer ul{list-style:none;margin:0;padding:0}
 footer .legal{border-top:1px solid #374151;margin-top:var(--s5);padding-top:var(--s4);font-size:13px;color:#9CA3AF}
+
+.scroller,.gallery,.chips{scrollbar-width:none}.scroller::-webkit-scrollbar,.gallery::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}

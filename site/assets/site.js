@@ -223,7 +223,9 @@ P.product = async () => {
   sb.innerHTML = `<div class="t"><b>${priceHtml(p).replace(/<[^>]+>/g, " ")}</b><span>${esc(p.name)}</span></div><button class="btn" ${p.stock ? "" : "disabled"}>${p.stock ? "Add to cart" : "Sold out"}</button>`;
   $("button", sb).addEventListener("click", add);
   function syncSticky() { const sel = Object.values(chosen).join(" · "); $(".t span", sb).textContent = sel || p.name; }
-  new IntersectionObserver(([en]) => sb.classList.toggle("show", !en.isIntersecting && en.boundingClientRect.top < 0)).observe($("#add"));
+  const mainBtn = $("#add"); let tick = false;
+  const upd = () => { tick = false; sb.classList.toggle("show", mainBtn.getBoundingClientRect().bottom < 0); };
+  addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(upd); } }, {passive: true}); upd();
   // related
   const rel = cat ? d.inCat(cat.slug).filter(x => x.id !== p.id && x.imgs.length && x.stock).slice(0, 8) : [];
   $("#related").innerHTML = rel.map(x => card(x)).join("");

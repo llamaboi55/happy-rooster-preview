@@ -262,3 +262,20 @@ footer .cols>div:first-child{grid-column:1/-1}
 footer h2{margin-bottom:var(--s1)}
 footer p{margin-bottom:var(--s2)}
 @media(min-width:800px){footer .cols{grid-template-columns:2fr 1fr 1fr 1fr 1fr}footer .cols>div:first-child{grid-column:auto}}
+
+/* Walking rooster along the header's bottom edge (decorative, never blocks taps) */
+.hdr .wrap{position:relative;z-index:1}
+.rooster-track{position:absolute;left:0;right:0;bottom:-6px;height:40px;pointer-events:none;overflow:hidden;container-type:inline-size;z-index:0}
+.rw{width:40px;height:40px;animation:hr-walk 24s linear infinite alternate}
+.rs{display:block;animation:hr-face 48s step-end infinite}
+.rs .leg1,.rs .leg2{transform-box:view-box;animation:hr-step .5s ease-in-out infinite}
+.rs .leg1{transform-origin:19px 28px}
+.rs .leg2{transform-origin:24px 28px;animation-delay:-.25s}
+.rs .bod{animation:hr-bob .25s ease-in-out infinite alternate}
+.rs .head{transform-box:view-box;transform-origin:26px 19px;animation:hr-peck 7s ease-in-out infinite}
+@keyframes hr-walk{from{transform:translateX(0)}to{transform:translateX(calc(100cqw - 40px))}}
+@keyframes hr-face{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}100%{transform:scaleX(-1)}}
+@keyframes hr-step{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}
+@keyframes hr-bob{to{transform:translateY(-1px)}}
+@keyframes hr-peck{0%,84%,100%{transform:rotate(0)}88%,92%{transform:rotate(32deg)}90%{transform:rotate(20deg)}}
+@media (prefers-reduced-motion:reduce){.rw{animation:none;transform:translateX(45cqw)}.rs,.rs *{animation:none!important}}

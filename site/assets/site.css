@@ -248,3 +248,4 @@ footer .legal{border-top:1px solid #374151;margin-top:var(--s5);padding-top:var(
 .about img{border-radius:var(--radius);aspect-ratio:3/2;object-fit:cover;width:100%}
 @media(min-width:900px){.about{grid-template-columns:1fr 1.2fr}}
 .hero img{opacity:.78}
+footer .legal a{display:inline;min-height:0;text-decoration:underline}

@@ -341,7 +341,7 @@ function rooster() {
 
   // ---- two tricks at the right end: peeking into the magnifying glass, and stealing a shirt from the cart ----
   const searchBtn = $(".hdr .search-btn"), cartBtn = $('.hdr .icons a[href="cart.html"]');
-  let eye = null, loot = null, lootT = null, lastTrick = performance.now() - 12000;
+  let trickN = 0, eye = null, loot = null, lootT = null, lastTrick = performance.now() - 12000;
   const hrel = r => { const h = hdr.getBoundingClientRect(); return { x: r.left - h.left, y: r.top - h.top, w: r.width, h: r.height }; };
   function beakPt() { const b = hrel($(".beak", rs).getBoundingClientRect()); return { x: dir > 0 ? b.x + b.w : b.x, y: b.y + b.h / 2 }; }
   function showEye(on) {
@@ -428,7 +428,7 @@ function rooster() {
     if (mood !== "walk") delete w[mood];                       // no back-to-back repeats
     if (now - lastCrow < 60000) delete w.crow;                 // crows about once a minute at most                 // crows rarely
     if (max < 12) { delete w.walk; delete w.forage; delete w.dash; }
-    if (now - lastTrick > 15000 && max >= 12 && searchBtn && cartBtn && mood !== "crow") { w.peek = 1.4; w.steal = 1.4; } // a trick every 15s or so at most
+    if (now - lastTrick > 12000 && max >= 12 && searchBtn && cartBtn && mood !== "crow") { w.trick = 2.6; } // a trick every 12–25s, alternating peek and steal
     mood = pick(w);
     if (mood === "walk") {
       if (chance(.3)) turn(); // sometimes changes his mind about direction
@@ -441,7 +441,7 @@ function rooster() {
     }
     else if (mood === "stand") { tw(.3, { hr: rnd(-6, 6), hy: 0, hx: 0, br: 0, by: 0 }, "io"); waitE(.6, 2.4); if (chance(.6)) lookAround(); }
     else if (mood === "crow") { lastCrow = now; crow(); }
-    else if (mood === "peek" || mood === "steal") { lastTrick = now; (mood === "peek" ? peek : steal)(); }
+    else if (mood === "trick") { lastTrick = now; mood = trickN++ % 2 ? "steal" : "peek"; (mood === "peek" ? peek : steal)(); }
     else ({ peck: pecks, scratch, look: lookAround, ruffle, stretch, forage, dash, hop, drink, sit, doubletake: doubleTake, rest })[mood]();
   }
 

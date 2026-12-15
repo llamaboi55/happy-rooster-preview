@@ -254,3 +254,4 @@ footer .legal a{display:inline;min-height:0;text-decoration:underline}
 .sec-h a{display:inline-flex;align-items:center;min-height:44px}
 .card h3 a{display:block;padding:4px 0}
 .preview a{display:inline-block;padding:4px 0}
+.store a,.prose p a,.note a{display:inline-block;padding:6px 0}

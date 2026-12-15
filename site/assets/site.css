@@ -251,3 +251,6 @@ footer .legal{border-top:1px solid #374151;margin-top:var(--s5);padding-top:var(
 footer .legal a{display:inline;min-height:0;text-decoration:underline}
 .hero img{object-position:62% 35%}
 @media(min-width:700px){.hero img{aspect-ratio:auto;height:min(68vh,560px)}}
+.sec-h a{display:inline-flex;align-items:center;min-height:44px}
+.card h3 a{display:block;padding:4px 0}
+.preview a{display:inline-block;padding:4px 0}

@@ -255,13 +255,6 @@ footer .legal a{display:inline;min-height:0;text-decoration:underline}
 .card h3 a{display:block;padding:4px 0}
 .preview a{display:inline-block;padding:4px 0}
 .store a,.prose p a,.note a{display:inline-block;padding:6px 0}
-/* Footer: columns on phones too, to save vertical space */
-footer{padding:var(--s6) 0 var(--s4)}
-footer .cols{grid-template-columns:1fr 1fr;gap:var(--s4) var(--s5)}
-footer .cols>div:first-child{grid-column:1/-1}
-footer a{min-height:36px}
-footer h2{margin-bottom:var(--s1)}
-@media(min-width:800px){footer .cols{grid-template-columns:2fr 1fr 1fr 1fr}footer .cols>div:first-child{grid-column:auto}}
 /* Footer: 2 columns on phones to save vertical space */
 footer{padding:var(--s6) 0 var(--s4);margin-top:var(--s6)}
 footer .cols{grid-template-columns:1fr 1fr;gap:var(--s4) var(--s5)}

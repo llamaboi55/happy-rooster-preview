@@ -129,8 +129,8 @@ function rooster() {
     const nav = $(".hdr nav"), nr = nav && nav.offsetParent ? nav.getBoundingClientRect() : null;
     const icons = $(".hdr .icons").getBoundingClientRect();
     const left = Math.max(logo.right, nr ? nr.right : 0) + 8 - h.left, w = icons.left - 8 - h.left - left;
-    tr.hidden = w < 70; tr.style.left = left + "px"; tr.style.width = Math.max(0, w) + "px";
-    max = Math.max(0, w - 44);
+    tr.hidden = w < 80; tr.style.left = left + "px"; tr.style.width = Math.max(0, w) + "px";
+    max = Math.max(0, w - 52);
     if (!placed) { x = still ? max / 2 : rnd(0, max); placed = true; }
     x = Math.min(x, max); draw();
   }
@@ -307,7 +307,7 @@ function rooster() {
     const bk = $(".beak", rs).getBoundingClientRect(), base = tr.getBoundingClientRect();
     const NOTE = ["♪", "♫", "♬", "♩"], COL = ["#B3261E", "#00737F", "#D18F0E", "#1F2937"];
     for (let i = 0; i < k; i++) {
-      const n = document.createElement("span"); n.className = "note";
+      const n = document.createElement("span"); n.className = "mnote";
       n.textContent = NOTE[Math.floor(Math.random() * 4)]; n.style.color = COL[Math.floor(Math.random() * 4)];
       n.style.left = (dir > 0 ? bk.right - 4 : bk.left - 4) - base.left + "px"; n.style.top = bk.top - base.top - 8 + "px";
       n.style.setProperty("--dx", dir * rnd(10, 26) + "px"); n.style.setProperty("--r", rnd(-25, 25) + "deg");
@@ -338,6 +338,67 @@ function rooster() {
     tw(.4, { by: -1.5, hr: -28, hy: -2, br: -5 }, "io"); wait(.6, 1.1);
     tw(.45, { by: 0, hr: 0, hy: 0, br: 0 }, "io"); waitE(.3, .8);
   }
+
+  // ---- two tricks at the right end: peeking into the magnifying glass, and stealing a shirt from the cart ----
+  const searchBtn = $(".hdr .search-btn"), cartBtn = $('.hdr .icons a[href="cart.html"]');
+  let eye = null, loot = null, lootT = null, lastTrick = performance.now() - 12000;
+  const hrel = r => { const h = hdr.getBoundingClientRect(); return { x: r.left - h.left, y: r.top - h.top, w: r.width, h: r.height }; };
+  function beakPt() { const b = hrel($(".beak", rs).getBoundingClientRect()); return { x: dir > 0 ? b.x + b.w : b.x, y: b.y + b.h / 2 }; }
+  function showEye(on) {
+    if (!searchBtn) return;
+    if (!eye) { eye = document.createElement("span"); eye.className = "bigeye"; eye.innerHTML = "<i></i>"; hdr.append(eye); }
+    const s = hrel(searchBtn.getBoundingClientRect()); // lens centre is 1px up-left of the icon centre
+    eye.style.left = s.x + s.w / 2 - 1 + "px"; eye.style.top = s.y + s.h / 2 - 1 + "px"; eye.classList.toggle("on", on);
+  }
+  function putLoot(p) { loot.style.transform = `translate(${(p.x - 11).toFixed(1)}px,${(p.y - 4).toFixed(1)}px) rotate(${(p.r || 0).toFixed(1)}deg)`; }
+  function dropLoot() { if (loot) loot.remove(); loot = null; lootT = null; }
+  function goRight(speed) {
+    if (pdir < 0) turn();
+    const d = max - px; if (d > 1) { px = max; tw(rnd(.1, .2), { hr: rnd(-4, 4), hy: 0, hx: 0, br: 0 }, "out"); Q.push({ walk: true, d, wd: 1, v: speed * energy }); }
+  }
+  function peek() {
+    goRight(rnd(14, 20));
+    tw(.12, { hr: -10, hy: -.6 }, "snap"); wait(.25, .4);                 // notices the lens
+    tw(.35, { hx: 3.4, hy: -.4, hr: -4, br: -4, by: -.4 }, "io");          // leans right up to it
+    act(() => showEye(true));
+    for (let i = 0; i < 3; i++) { tw(.08, { hr: i % 2 ? -1 : -7 }, "snap"); wait(.35, .7); } // looks around in there
+    act(() => showEye(false));
+    tw(.12, { hx: 0, hr: -16, hy: -1, br: 0, by: 0 }, "snap"); wait(.3, .5); // pulls back, startled
+    tw(.3, { hr: 0, hy: 0 }, "io"); waitE(.3, .8);
+  }
+  function steal() {
+    goRight(rnd(14, 20));
+    tw(.1, { hr: 12, hy: .6 }, "snap"); wait(.35, .6);                     // eyes the cart
+    tw(.12, { hr: -14, hy: -.8 }, "snap"); wait(.25, .4);                  // checks nobody's looking
+    tw(.25, { hx: 3.6, hr: 14, hy: .8, br: -3 }, "out");                   // reaches in
+    act(() => {
+      loot = document.createElement("span"); loot.className = "loot";
+      loot.innerHTML = '<svg viewBox="0 0 22 20" width="22" height="20"><path d="M7 1.5 1.5 4.6l2.2 4.3 2.3-1v10.6h10V7.9l2.3 1 2.2-4.3L15 1.5c-.6 1.8-2.2 2.8-4 2.8S7.6 3.3 7 1.5z" fill="#0E7C86" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/><path d="M9 10.5c1.2-1.6 2.8-1.6 4 0-1.2 1.4-2.8 1.4-4 0z" fill="#F5B700"/></svg>';
+      hdr.append(loot);
+      const c = hrel(cartBtn.getBoundingClientRect());
+      lootT = { from: { x: c.x + c.w / 2, y: c.y + c.h / 2 - 3 }, t0: performance.now(), dur: 420, to: "beak" };
+      cartBtn.classList.remove("wiggle"); void cartBtn.offsetWidth; cartBtn.classList.add("wiggle");
+    });
+    tw(.42, { hx: 2.4, hr: -6, br: -6, by: -.4 }, "out");                  // yanks it out
+    act(() => { lootT = { follow: true }; });
+    tw(.08, { hr: -18, hy: -1 }, "snap"); wait(.12, .2);                   // "uh oh"
+    turn();
+    if (px > 1) { const d = px; px = 0; Q.push({ walk: true, d, wd: -1, v: 85 }); } // makes a run for it
+    act(() => { // tucks it behind the logo
+      const l = hrel($(".hdr .logo").getBoundingClientRect()), b = beakPt();
+      lootT = { from: { x: b.x - 6, y: b.y + 2 }, to: { x: l.x + l.w * .55, y: l.y + l.h * .5 }, t0: performance.now(), dur: 360, arc: 12, gone: true };
+    });
+    tw(.15, { hx: -1, hr: 20, br: 4 }, "out"); wait(.3, .45);
+    turn();
+    tw(.3, { hr: -6, hx: 0, br: 0 }, "io"); waitE(.4, .8); lookAround();      // acts innocent
+  }
+  function moveLoot(now) {
+    if (!loot || !lootT) return;
+    if (lootT.follow) { const b = beakPt(); putLoot({ x: b.x - dir * 4, y: b.y + 1.5, r: dir * -8 }); return; }
+    const k = Math.min(1, (now - lootT.t0) / lootT.dur), e = E.io(k), to = lootT.to === "beak" ? beakPt() : lootT.to;
+    putLoot({ x: lootT.from.x + (to.x - lootT.from.x) * e, y: lootT.from.y + (to.y - lootT.from.y) * e - (lootT.arc || 0) * Math.sin(k * Math.PI), r: k * 25 });
+    if (k >= 1 && lootT.gone) dropLoot();
+  }
   function rest() { tw(.4, { ...NEUTRAL }, "io"); waitE(1.5, 4); if (chance(.5)) lookAround(); }
 
   const W = {
@@ -356,7 +417,9 @@ function rooster() {
     hop:     { walk: 3, peck: 2, look: 1.5, hop: .3, crow: .4 },
     drink:   { walk: 3, stand: 2, ruffle: .6, peck: 1 },
     sit:     { walk: 3, peck: 2, stretch: 1, look: 1 },
-    crow:    { walk: 3, stand: 2, peck: 1 }
+    crow:    { walk: 3, stand: 2, peck: 1 },
+    peek:    { walk: 3, stand: 1.5, peck: 1.5, look: 1 },
+    steal:   { walk: 2, stand: 2, peck: 1, ruffle: 1 }
   };
   function plan(now) {
     energy = Math.max(.6, Math.min(1.4, energy + rnd(-.2, .2)));
@@ -365,6 +428,7 @@ function rooster() {
     if (mood !== "walk") delete w[mood];                       // no back-to-back repeats
     if (now - lastCrow < 60000) delete w.crow;                 // crows about once a minute at most                 // crows rarely
     if (max < 12) { delete w.walk; delete w.forage; delete w.dash; }
+    if (now - lastTrick > 15000 && max >= 12 && searchBtn && cartBtn && mood !== "crow") { w.peek = 1.4; w.steal = 1.4; } // a trick every 15s or so at most
     mood = pick(w);
     if (mood === "walk") {
       if (chance(.3)) turn(); // sometimes changes his mind about direction
@@ -377,6 +441,7 @@ function rooster() {
     }
     else if (mood === "stand") { tw(.3, { hr: rnd(-6, 6), hy: 0, hx: 0, br: 0, by: 0 }, "io"); waitE(.6, 2.4); if (chance(.6)) lookAround(); }
     else if (mood === "crow") { lastCrow = now; crow(); }
+    else if (mood === "peek" || mood === "steal") { lastTrick = now; (mood === "peek" ? peek : steal)(); }
     else ({ peck: pecks, scratch, look: lookAround, ruffle, stretch, forage, dash, hop, drink, sit, doubletake: doubleTake, rest })[mood]();
   }
 
@@ -419,10 +484,11 @@ function rooster() {
         pose.hx = (half < .78 ? 1.2 - 3 * (half / .78) : -1.8 + 3 * E.out((half - .78) / .22)) * walkAmt;
       }
       breath = .35 * Math.sin(now / 1000 * 2 * Math.PI / 2.4) * (1 - walkAmt);
-      draw();
+      draw(); moveLoot(now);
     } catch (err) { Q = []; cur = null; v = 0; mood = "stand"; } // recover instead of freezing
   }
   function settle(happy) {
+    showEye(false); dropLoot(); // drops whatever he was up to
     Q = []; cur = null; v = 0; last = 0; tw(.25, { ...NEUTRAL }, "io");
     if (happy) { wait(.1, .25); ruffle(); mood = "ruffle"; } // shakes it off and carries on
     else { mood = "stand"; wait(.3, .7); }
@@ -442,12 +508,12 @@ function rooster() {
     unlock();
     if (!still && SAYS[n % SAYS.length] === "CROW") { // every 4th pet: a proper crow, with sound
       n++; clearTimeout(t); tr.classList.remove("petted"); petting = false; hold = false;
-      Q = []; cur = null; v = 0; mood = "crow"; lastCrow = performance.now();
+      Q = []; cur = null; v = 0; mood = "crow"; lastCrow = performance.now(); showEye(false); dropLoot();
       tw(.15, { ...NEUTRAL }, "out"); crow(true); act(() => { hold = mouseOver; });
       return;
     }
     const pr = pet.getBoundingClientRect(), base = tr.getBoundingClientRect(), cx = pr.left - base.left + pr.width / 2;
-    hold = true; petting = true; Object.assign(pose, NEUTRAL); breath = 0; draw();
+    hold = true; petting = true; showEye(false); dropLoot(); Object.assign(pose, NEUTRAL); breath = 0; draw();
     tr.classList.remove("petted"); void tr.offsetWidth; tr.classList.add("petted");
     for (let i = 0; i < 3; i++) {
       const h = document.createElement("span"); h.className = "heart"; h.textContent = "♥";

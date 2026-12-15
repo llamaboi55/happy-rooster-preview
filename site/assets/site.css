@@ -278,9 +278,9 @@ footer p{margin-bottom:var(--s2)}
 .rooster-track{position:absolute;bottom:2px;height:44px;left:0;width:0;z-index:2;pointer-events:none}
 .rooster-track[hidden]{display:none}
 .rw{position:absolute;left:0;bottom:0;width:44px;height:44px;will-change:transform}
-.pet{pointer-events:auto;width:44px;height:44px;padding:2px;border:0;background:none;cursor:pointer;border-radius:50%;-webkit-tap-highlight-color:transparent;display:block}
+.pet{pointer-events:auto;overflow:visible;width:44px;height:44px;padding:2px;border:0;background:none;cursor:pointer;border-radius:50%;-webkit-tap-highlight-color:transparent;display:block}
 .pet:focus-visible{outline:3px solid var(--teal-bright)}
-.rs{display:block;width:40px;height:40px;transition:transform .38s cubic-bezier(.4,0,.2,1)}
+.rs{display:block;width:40px;height:40px;overflow:visible;transition:transform .38s cubic-bezier(.4,0,.2,1)}
 .rs .leg1,.rs .leg2,.rs .hb,.rs .head,.rs .bod{transform-box:view-box}
 .rs .leg1{transform-origin:19px 28px}
 .rs .leg2{transform-origin:24px 28px}

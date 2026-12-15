@@ -266,13 +266,16 @@ function rooster() {
   // ---- crowing: head back, beak open, musical notes, and a synthesized "cock-a-doodle-doo" ----
   let AC = null, crowedAloud = false;
   try { crowedAloud = sessionStorage.getItem("hr-crowed") === "1"; } catch (e) {}
-  const unlock = () => { // browsers only allow sound after the visitor taps or clicks something
+  const unlock = () => { // browsers (iPhones especially) only allow sound once the visitor has tapped or clicked
     try {
-      if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); }
-      if (AC && AC.state === "suspended") AC.resume();
+      if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; AC = new C(); }
+      if (AC.state !== "running") {
+        AC.resume();
+        const src = AC.createBufferSource(); src.buffer = AC.createBuffer(1, 1, 22050); src.connect(AC.destination); src.start(0); // silent blip unlocks iOS
+      }
     } catch (e) {}
   };
-  ["pointerdown", "touchend", "keydown"].forEach(ev => addEventListener(ev, unlock, { passive: true }));
+  ["pointerup", "touchend", "click", "keydown"].forEach(ev => addEventListener(ev, unlock, { passive: true }));
   function crowSound() {
     if (!AC || AC.state !== "running") return false;
     const ac = AC, t0 = ac.currentTime + .03, end = t0 + 1.75;

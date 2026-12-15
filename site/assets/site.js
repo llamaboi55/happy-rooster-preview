@@ -136,12 +136,12 @@ function rooster() {
   }
 
   // pose: head offset/rotation, body lift/lean, leg angles/lifts (deg, px in the 40px viewBox)
-  const NEUTRAL = { hx: 0, hy: 0, hr: 0, by: 0, br: 0, l1: 0, l2: 0, y1: 0, y2: 0 };
+  const NEUTRAL = { hx: 0, hy: 0, hr: 0, by: 0, br: 0, l1: 0, l2: 0, y1: 0, y2: 0, jy: 0 };
   const pose = { ...NEUTRAL };
   let walkAmt = 0, breath = 0;
   function draw() {
     const b = pose.by + breath;
-    rw.style.transform = `translateX(${x.toFixed(2)}px)`; rs.style.transform = `scaleX(${dir})`;
+    rw.style.transform = `translate(${x.toFixed(2)}px,${pose.jy.toFixed(2)}px)`; rs.style.transform = `scaleX(${dir})`;
     P.l1.style.transform = `translateY(${pose.y1.toFixed(2)}px) rotate(${pose.l1.toFixed(1)}deg)`;
     P.l2.style.transform = `translateY(${pose.y2.toFixed(2)}px) rotate(${pose.l2.toFixed(1)}deg)`;
     P.bod.style.transform = `translateY(${b.toFixed(2)}px) rotate(${pose.br.toFixed(2)}deg)`;
@@ -153,6 +153,7 @@ function rooster() {
     lin: t => t,
     io: t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2,     // smooth both ends
     out: t => 1 - (1 - t) ** 3,                                   // quick start, soft landing
+    in: t => t * t * t,                                           // falling
     snap: t => 1 - (1 - t) ** 5,                                  // chicken head jerk: fast then still
     back: t => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2        // tiny overshoot
   };
@@ -170,110 +171,176 @@ function rooster() {
     const q = (p - .8) / .2; return [-4 - 16 * q, -3 * Math.cos(q * Math.PI / 2)];
   }
   let phase = 0, v = 0;
+  // energy drifts slowly, so some minutes he's lively and some minutes he's lazy
+  let energy = 1, pdir = 1, px = 0, lastCrow = -1e9;
+  const waitE = (a, b = a) => tw(rnd(a, b) / Math.pow(energy, .7));
 
-  function walkPlan(dist, speed) {
-    const room = dir > 0 ? max - x : x;
-    if (room < 10) { turn(); return walkPlan(dist, speed); }
-    const d = Math.min(room, dist);
-    tw(rnd(.12, .25), { hr: rnd(-4, 6), hy: 0, hx: 0, br: 0 }, "out"); // look where he's going
-    Q.push({ walk: x + dir * d, v: speed });
-  }
+  // plans happen against a "planned" position and direction, so queued turns and walks agree
   function turn() {
-    tw(rnd(.15, .3), { hr: rnd(-10, 0) }, "snap");
-    act(() => { dir = -dir; });
+    tw(rnd(.12, .28), { hr: rnd(-10, 0) }, "snap");
+    const d = -pdir; pdir = d; act(() => { dir = d; });
     wait(.35, .6);
+  }
+  function walkPlan(dist, speed) {
+    let room = pdir > 0 ? max - px : px;
+    if (room < 6) { if ((pdir > 0 ? px : max - px) < 6) return false; turn(); room = pdir > 0 ? max - px : px; }
+    const d = Math.min(room, dist), wd = pdir; px += wd * d;
+    tw(rnd(.1, .25), { hr: rnd(-4, 6), hy: 0, hx: 0, br: 0, by: 0 }, "out"); // look where he's going
+    Q.push({ walk: true, d, wd, v: speed * energy });
+    return true;
   }
   function lookAround() {
     const n = 1 + Math.floor(rnd(0, 3.4));
     for (let i = 0; i < n; i++) {
       tw(rnd(.07, .14), { hr: rnd(-22, 10), hy: rnd(-1.2, .6), hx: rnd(-1, 1.2) }, "snap"); // quick jerk…
-      wait(.35, 1.6);                                                                         // …then hold still
+      waitE(.35, 1.6);                                                                         // …then hold still
     }
   }
-  function pecks() {
+  function doubleTake() {
+    tw(.09, { hr: -14, hy: -.8 }, "snap"); wait(.15, .25);
+    tw(.08, { hr: 9, hy: .3 }, "snap"); wait(.1, .2);
+    tw(.09, { hr: -20, hy: -1.2, hx: .8 }, "snap"); wait(.9, 1.8);
+    tw(.3, { hr: 0, hy: 0, hx: 0 }, "io");
+  }
+  function pecks(fast) {
     tw(rnd(.2, .35), { hr: rnd(18, 26), hy: 1.5, br: rnd(4, 7), hx: .5 }, "io"); // head down to look at the ground
-    wait(.15, .7);
-    const n = 1 + Math.floor(rnd(0, 4));
+    if (!fast) waitE(.15, .7);
+    const n = fast ? 3 + Math.floor(rnd(0, 3)) : 1 + Math.floor(rnd(0, 4));
     for (let i = 0; i < n; i++) {
-      const deep = rnd(42, 54);
-      tw(rnd(.07, .11), { hr: deep, hy: 4, hx: 1, br: rnd(7, 10) }, "lin");   // strike
+      tw(rnd(.07, .11), { hr: rnd(42, 54), hy: 4, hx: 1, br: rnd(7, 10) }, "lin");   // strike
       wait(.04, .12);
       tw(rnd(.12, .2), { hr: rnd(22, 32), hy: 1.8, hx: .4, br: rnd(4, 7) }, "out"); // come back up a bit
-      if (i < n - 1) wait(chance(.3) ? rnd(.5, 1.1) : rnd(.08, .3));             // uneven rhythm
+      if (i < n - 1) wait(fast ? rnd(.05, .15) : chance(.3) ? rnd(.5, 1.1) : rnd(.08, .3)); // uneven rhythm
     }
     if (chance(.5)) { wait(.2, .5); tw(.22, { hr: -14, hy: -1 }, "snap"); tw(.25, { hr: -4, hy: 0 }, "io"); } // swallow
     else tw(rnd(.25, .4), { hr: rnd(-8, 4), hy: 0, hx: 0, br: 0 }, "io");
-    wait(.3, 1.2);
+    waitE(.3, 1.2);
   }
   function scratch() {
     tw(.2, { br: 4, hr: 10 }, "io");
     const leg = chance(.5) ? ["l1", "y1"] : ["l2", "y2"], k = 1 + Math.floor(rnd(1, 3));
     for (let i = 0; i < k; i++) {
-      tw(rnd(.08, .12), { [leg[0]]: -8, [leg[1]]: -2 }, "out");  // lift
+      tw(rnd(.08, .12), { [leg[0]]: -8, [leg[1]]: -2 }, "out");       // lift
       tw(rnd(.1, .14), { [leg[0]]: rnd(28, 36), [leg[1]]: 0 }, "lin"); // drag the ground backwards
       tw(.12, { [leg[0]]: 0 }, "io");
       wait(.05, .2);
     }
-    if (chance(.75)) pecks(); else { tw(.25, { br: 0, hr: 18 }, "io"); wait(.4, .9); tw(.25, { hr: 0 }, "io"); }
+    if (chance(.75)) pecks(); else { tw(.25, { br: 0, hr: 18 }, "io"); waitE(.4, .9); tw(.25, { hr: 0 }, "io"); }
+  }
+  function forage() { // wander a few steps, peck, wander, peck
+    const n = 2 + Math.floor(rnd(0, 2));
+    for (let i = 0; i < n; i++) {
+      if (chance(.25)) turn();
+      if (!walkPlan(rnd(5, 16), rnd(8, 13))) break;
+      wait(.1, .3); chance(.3) ? scratch() : pecks();
+    }
+  }
+  function dash() { // spots a bug, runs at it, pecks fast
+    doubleTakeLite();
+    if (walkPlan(rnd(18, 60), rnd(30, 38))) pecks(true); else pecks(true);
+  }
+  function doubleTakeLite() { tw(.08, { hr: 14, hy: 1, hx: 1 }, "snap"); wait(.25, .45); }
+  function hop() {
+    tw(.12, { by: 1.2, l1: 6, l2: 6 }, "io");                              // crouch
+    tw(.17, { jy: -rnd(5, 8), by: -.5, l1: -14, l2: -8, br: -4 }, "out");  // spring up, tuck feet
+    tw(.17, { jy: 0, l1: 0, l2: 0, br: 2 }, "in");                         // drop
+    tw(.12, { by: 1, br: 0 }, "out"); tw(.15, { by: 0 }, "io");            // land and settle
+    waitE(.3, .9);
+  }
+  function drink() { // dip, then tip the head back to swallow
+    const n = 2 + Math.floor(rnd(0, 2));
+    for (let i = 0; i < n; i++) {
+      tw(.28, { hr: 40, hy: 3.5, hx: 1, br: 7 }, "io"); wait(.25, .5);
+      tw(.3, { hr: -30, hy: -1.5, hx: -.5, br: -2 }, "out"); wait(.35, .7);
+    }
+    tw(.3, { hr: 0, hy: 0, hx: 0, br: 0 }, "io"); waitE(.3, .8);
+  }
+  function sit() { // settles down for a rest, then gets back up
+    tw(.6, { by: 3.2, br: -2, hr: 6, hy: .8 }, "io");
+    waitE(1.5, 3.5);
+    if (chance(.6)) { tw(.12, { hr: -12, hy: -.5 }, "snap"); waitE(.6, 1.4); tw(.4, { hr: 8, hy: .8 }, "io"); waitE(1, 2.5); }
+    tw(.25, { by: -.7, br: 1, hr: 0, hy: 0 }, "out"); tw(.2, { by: 0, br: 0 }, "io");
+    if (chance(.4)) ruffle(); else waitE(.3, .7);
+  }
+  function crow() {
+    tw(.45, { by: -1.8, br: -7, hr: -36, hy: -2.5, hx: 1 }, "io");
+    act(() => {
+      const bb = document.createElement("span"); bb.className = "bawk"; bb.textContent = "Cock-a-doodle-doo!";
+      bb.style.left = (x + 22) + "px"; tr.append(bb); setTimeout(() => bb.remove(), 1500);
+    });
+    for (let i = 0; i < 8; i++) tw(.08, { hr: -36 + (i % 2 ? 2.5 : -2.5) }, "lin");
+    tw(.5, { by: 0, br: 0, hr: 0, hy: 0, hx: 0 }, "io"); waitE(.5, 1.2);
   }
   function ruffle() {
     tw(.15, { by: -1, br: -2 }, "out");
     for (let i = 0; i < 6; i++) tw(.045, { br: i % 2 ? -4 : 4, hr: i % 2 ? 6 : -6 }, "lin");
     tw(.2, { by: 0, br: 0, hr: 0 }, "out");
-    wait(.4, 1);
+    waitE(.4, 1);
   }
   function stretch() { // stands tall, head up, holds, settles
     tw(.4, { by: -1.5, hr: -28, hy: -2, br: -5 }, "io"); wait(.6, 1.1);
-    tw(.45, { by: 0, hr: 0, hy: 0, br: 0 }, "io"); wait(.3, .8);
+    tw(.45, { by: 0, hr: 0, hy: 0, br: 0 }, "io"); waitE(.3, .8);
   }
-  function rest() { tw(.4, { ...NEUTRAL }, "io"); wait(1.5, 4.5); if (chance(.5)) lookAround(); }
+  function rest() { tw(.4, { ...NEUTRAL }, "io"); waitE(1.5, 4); if (chance(.5)) lookAround(); }
 
-  function plan() {
-    const W = {
-      start:   { walk: 3, stand: 2, peck: 2 },
-      walk:    { stand: 4, peck: 3.5, scratch: 1.5, look: 2, walk: .6 },
-      peck:    { walk: 3, peck: 1.2, stand: 2.5, scratch: 1, look: 2, ruffle: .4, rest: 1 },
-      scratch: { walk: 3, stand: 2, look: 2, peck: 1 },
-      stand:   { walk: 4, peck: 2.5, look: 1.5, scratch: 1, rest: 1, stretch: .3, ruffle: .3 },
-      look:    { walk: 4, peck: 2, stand: 1, scratch: 1 },
-      rest:    { walk: 4, look: 2, peck: 2, stretch: .5 },
-      ruffle:  { walk: 3, stand: 2, peck: 2 },
-      stretch: { walk: 3, stand: 2, look: 1 }
-    }[mood];
-    mood = pick(W);
+  const W = {
+    start:   { walk: 3, stand: 2, peck: 2, forage: 2 },
+    walk:    { stand: 3, peck: 3, scratch: 1.5, look: 2, walk: .6, hop: .5, doubletake: .8, drink: .5 },
+    peck:    { walk: 3, forage: 1.5, stand: 2, scratch: 1, look: 1.5, ruffle: .4, rest: .8, drink: .6, hop: .4 },
+    scratch: { walk: 3, stand: 2, look: 2, forage: 1, dash: .5 },
+    stand:   { walk: 3.5, peck: 2, look: 1.2, scratch: 1, forage: 1.5, sit: .6, stretch: .3, ruffle: .3, dash: .6, hop: .4, crow: .25 },
+    look:    { walk: 3.5, peck: 2, forage: 1.5, dash: .8, scratch: 1 },
+    doubletake: { dash: 2, walk: 2, look: 1, peck: 1 },
+    rest:    { walk: 4, look: 2, peck: 2, stretch: .5, sit: .4 },
+    ruffle:  { walk: 3, stand: 2, peck: 2, forage: 1 },
+    stretch: { walk: 3, stand: 2, look: 1, crow: .3 },
+    forage:  { stand: 2, walk: 2, look: 2, drink: .8, ruffle: .5, sit: .5, hop: .4 },
+    dash:    { stand: 2, look: 2, forage: 1.5, walk: 1.5 },
+    hop:     { walk: 3, peck: 2, look: 1.5, hop: .3 },
+    drink:   { walk: 3, stand: 2, ruffle: .6, peck: 1 },
+    sit:     { walk: 3, peck: 2, stretch: 1, look: 1 },
+    crow:    { walk: 3, stand: 2, peck: 1 }
+  };
+  function plan(now) {
+    energy = Math.max(.6, Math.min(1.4, energy + rnd(-.2, .2)));
+    pdir = dir; px = x;
+    const w = { ...W[mood] };
+    if (mood !== "walk") delete w[mood];                       // no back-to-back repeats
+    if (now - lastCrow < 60000) delete w.crow;                 // crows rarely
+    if (max < 12) { delete w.walk; delete w.forage; delete w.dash; }
+    mood = pick(w);
     if (mood === "walk") {
       if (chance(.3)) turn(); // sometimes changes his mind about direction
-      const r = Math.random();
-      if (r < .3) walkPlan(rnd(5, 14), rnd(7, 12));       // a couple of steps
-      else if (r < .85) walkPlan(rnd(14, 45), rnd(10, 18));
-      else walkPlan(rnd(40, 90), rnd(16, 24));             // a purposeful trot
-      if (chance(.35)) { wait(.15, .5); lookAround(); }
+      const r = Math.random(); let ok;
+      if (r < .3) ok = walkPlan(rnd(5, 14), rnd(7, 12));       // a couple of steps
+      else if (r < .85) ok = walkPlan(rnd(14, 45), rnd(10, 18));
+      else ok = walkPlan(rnd(40, 90), rnd(16, 24));            // a purposeful trot
+      if (!ok) { mood = "stand"; lookAround(); }
+      else if (chance(.35)) { waitE(.15, .5); lookAround(); }
     }
-    else if (mood === "stand") { tw(.3, { hr: rnd(-6, 6), hy: 0, hx: 0, br: 0 }, "io"); wait(.7, 2.8); if (chance(.6)) lookAround(); }
-    else if (mood === "peck") pecks();
-    else if (mood === "scratch") scratch();
-    else if (mood === "look") lookAround();
-    else if (mood === "ruffle") ruffle();
-    else if (mood === "stretch") stretch();
-    else rest();
+    else if (mood === "stand") { tw(.3, { hr: rnd(-6, 6), hy: 0, hx: 0, br: 0, by: 0 }, "io"); waitE(.6, 2.4); if (chance(.6)) lookAround(); }
+    else if (mood === "crow") { lastCrow = now; crow(); }
+    else ({ peck: pecks, scratch, look: lookAround, ruffle, stretch, forage, dash, hop, drink, sit, doubletake: doubleTake, rest })[mood]();
   }
 
   function start(s, now) {
     s.t0 = now;
     if (s.to) { s.from = {}; for (const k in s.to) s.from[k] = pose[k]; }
     if (s.fn) s.fn();
+    if (s.walk) { dir = s.wd; s.target = Math.max(0, Math.min(max, x + s.wd * s.d)); }
   }
   function tick(now) {
+    requestAnimationFrame(tick); // scheduled first so nothing below can ever stop him for good
     const dt = Math.min(0.25, (now - (last || now)) / 1000); last = now;
-    if (!hold && !tr.hidden) {
+    if (!hold && !tr.hidden) try {
       let guard = 0;
       while (guard++ < 40) {
-        if (!cur) { if (!Q.length) plan(); cur = Q.shift(); start(cur, now); }
+        if (!cur) { if (!Q.length) plan(now); cur = Q.shift(); start(cur, now); }
         if (cur.fn) { cur = null; continue; }
         if (cur.walk !== undefined) {
-          const rem = Math.abs(cur.walk - x), stopV = Math.sqrt(2 * ACC * rem);
+          const rem = Math.abs(cur.target - x), stopV = Math.sqrt(2 * ACC * rem);
           v = Math.min(v + ACC * dt, cur.v, stopV);
-          const step = Math.min(rem, v * dt); x += Math.sign(cur.walk - x) * step; phase = (phase + step / STRIDE) % 1;
+          const step = Math.min(rem, v * dt); x += Math.sign(cur.target - x) * step; phase = (phase + step / STRIDE) % 1;
           x = Math.max(0, Math.min(max, x));
           if (rem - step < .15 || v < .5 && rem < 1) { v = 0; cur = null; }
           break;
@@ -296,8 +363,7 @@ function rooster() {
       }
       breath = .35 * Math.sin(now / 1000 * 2 * Math.PI / 2.4) * (1 - walkAmt);
       draw();
-    }
-    requestAnimationFrame(tick);
+    } catch (err) { Q = []; cur = null; v = 0; mood = "stand"; } // recover instead of freezing
   }
   function settle(happy) {
     Q = []; cur = null; v = 0; last = 0; tw(.25, { ...NEUTRAL }, "io");

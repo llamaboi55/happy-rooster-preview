@@ -32,6 +32,7 @@ jobs:
             git add site/data site/img
             git commit -m "Save product data snapshot" && git push || true
           fi
+      - run: python scripts/og_image.py site
       - run: python scripts/render.py site
       - uses: actions/upload-pages-artifact@v3
         with:

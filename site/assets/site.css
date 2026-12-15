@@ -262,3 +262,10 @@ footer .cols>div:first-child{grid-column:1/-1}
 footer a{min-height:36px}
 footer h2{margin-bottom:var(--s1)}
 @media(min-width:800px){footer .cols{grid-template-columns:2fr 1fr 1fr 1fr}footer .cols>div:first-child{grid-column:auto}}
+/* Footer: 2 columns on phones to save vertical space */
+footer{padding:var(--s6) 0 var(--s4);margin-top:var(--s6)}
+footer .cols{grid-template-columns:1fr 1fr;gap:var(--s4) var(--s5)}
+footer .cols>div:first-child{grid-column:1/-1}
+footer h2{margin-bottom:var(--s1)}
+footer p{margin-bottom:var(--s2)}
+@media(min-width:800px){footer .cols{grid-template-columns:2fr 1fr 1fr 1fr}footer .cols>div:first-child{grid-column:auto}}
